@@ -1,5 +1,8 @@
 build/
 
+.clangd
+.clang-format
+compile_commands.json
+
 DEBUGOutput.txt
 heap_dump.txt
-compile_commands.json
