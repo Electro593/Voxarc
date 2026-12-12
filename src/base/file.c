@@ -7,201 +7,27 @@
 *                                                                             *
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
-#ifdef INCLUDE_HEADER
+#include <base/base.h>
+#include <base/file.h>
+#include <platform/platform.h>
+#include <platform/shared.h>
+#include <shared.h>
+#include <util/file.h>
+#include <util/font.h>
+#include <util/memory.h>
+#include <util/msdf.h>
+#include <util/scalar.h>
+#include <util/set.h>
+#include <util/string.h>
+#include <util/vector.h>
 
-typedef enum asset_type {
-	ASSET_INVALID,	// Should only be for the null node
-	ASSET_TEXTURE,
-	ASSET_GLYPH,
-	ASSET_FONT,
-	ASSET_ATLAS,
-} asset_type;
-
-#define GUI_TEXTURE_PREFIX "assets/gui/"
-
-#define GUI_TEXTURES \
-   ENUM(BLOCK_HIGHLIGHT, block_highlight)
-
-typedef enum gui_texture {
-#define ENUM(EnumName, FileName) \
-      GUI_TEXTURE_##EnumName,
-	GUI_TEXTURES
-#undef ENUM
-
-		GUI_TEXTURE_Count
-} gui_texture;
-
-global c08 *GUITexturePaths[GUI_TEXTURE_Count] = {
-#define ENUM(EnumName, FileName) \
-      GUI_TEXTURE_PREFIX #FileName ".bmp",
+static c08 *GUITexturePaths[GUI_TEXTURE_Count] = {
+#define ENUM(EnumName, FileName) GUI_TEXTURE_PREFIX #FileName ".bmp",
 	GUI_TEXTURES
 #undef ENUM
 };
 
-typedef enum font_style {
-	FONT_MONOSPACE,
-} font_style;
-
-typedef enum assetpack_tag_id {
-	TAG_INVALID,
-	TAG_CODEPOINT,
-	TAG_BLOCK_TEXTURE,
-	TAG_UI_TEXTURE,
-	TAG_ATLAS_DESC,
-	TAG_FONT_DESC,
-	TAG_FONT_NAME,
-	TAG_FONT_STYLE,
-
-	TAG_Count
-} assetpack_tag_id;
-
-#pragma pack(push, 1)
-typedef struct bitmap_header {
-	c08 Signature[2];
-	u32 FileSize;
-	u32 Reserved;
-	u32 DataOffset;
-	u32 Size;
-	u32 Width;
-	u32 Height;
-	u16 Planes;
-	u16 BitsPerPixel;
-	u32 Compression;
-	u32 ImageSize;
-	u32 XPixelsPerM;
-	u32 YPixelsPerM;
-	u32 ColorsUsed;
-	u32 ImportantColors;
-} bitmap_header;
-
-typedef struct assetpack_header {
-	u32 RegistryCount;
-	u32 TagCount;
-	u32 TagDataSize;
-	u32 AssetsSize;
-	u32 AssetCount;
-	u32 AssetDataOffset;
-	u32 AssetDataSize;
-} assetpack_header;
-
-typedef struct assetpack_glyph {
-	r32	  AdvanceX;
-	v2r32 SizeR;
-	v2r32 Bearing;
-} assetpack_glyph;
-
-typedef struct assetpack_font {
-	r32 Ascent;
-	r32 Descent;
-	r32 LineGap;
-} assetpack_font;
-
-typedef struct assetpack_atlas {
-	u64	  DataOffset;
-	v2u32 Size;
-	u32	  Count;
-} assetpack_atlas;
-
-typedef struct assetpack_asset_header {
-	v2u32 Pos;
-	v2u32 Size;
-	u16	  AtlasIndex;
-	u16	  _Unused;
-} assetpack_asset_header;
-
-// NOTE: sizeof(assetpack_asset) MUST be a multiple of 4
-// TODO: Shouldn't AtlasIndex be specific to glyph and texture?
-// TODO: Actually implement the hash
-typedef struct assetpack_asset {
-	assetpack_asset_header Header;
-	union {
-		assetpack_glyph Glyph;
-		assetpack_font	Font;
-		assetpack_atlas Atlas;
-	};
-} assetpack_asset;
-
-typedef struct assetpack_tag {
-	union {
-		u64	 ValueI;
-		r64	 ValueR;
-		vptr ValueP;
-	};
-	u32 AssetCount;
-	union {
-		assetpack_asset **Assets;
-		HEAP(assetpack_asset *) AssetsGen;
-	};
-} assetpack_tag;
-
-typedef struct assetpack_registry {
-	assetpack_tag_id ID;
-	type			 Type;
-	u32				 TagCount;
-	union {
-		assetpack_tag *Tags;
-		HEAP(assetpack_tag) TagsGen;
-	};
-} assetpack_registry;
-
-typedef struct assetpack {
-	assetpack_header   *Header;
-	assetpack_registry *Registries;
-	assetpack_tag	   *Tags;
-	u08				   *TagData;
-	assetpack_asset	   *Assets;
-	u08				   *AssetData;
-
-	// The heap handle for the actual file in memory
-	heap_handle *FileDataHandle;
-} assetpack;
-
-typedef struct asset_node {
-	asset_type		   Type;
-	font_glyph		   Glyph;
-	file_handle		   FileHandle;
-	u16				   BitmapOffset;
-	v2u32			   Size;
-	assetpack_asset	  *Asset;
-	struct asset_node *Prev;
-	struct asset_node *Next;
-} asset_node;
-
-typedef struct binpacker_node {
-	v2u32				   Pos;
-	v2u32				   Size;
-	u32					   AtlasIndex;
-	struct binpacker_node *Prev;
-	struct binpacker_node *Next;
-} binpacker_node;
-
-typedef struct assetpack_gen {
-	assetpack_header Header;
-	HEAP(assetpack_registry) Registries;
-	HEAP(assetpack_tag) Tags;
-	HEAP(u08) TagData;
-	HEAP(assetpack_asset) Assets;
-	HEAP(u08) AssetData;
-
-	u32 RegistryMap[TAG_Count];
-
-	v2u32			Padding;
-	v2u32			AtlasDims;
-	u32				AtlasCount;
-	u32				AtlasOffset;
-	asset_node	   *NullAssetNode;
-	binpacker_node *NullPackerNode;
-} assetpack_gen;
-#pragma pack(pop)
-
-#define GAME_FILE_FUNCS \
-   EXPORT(assetpack_asset*, FindFirstAssetFromExactTag, assetpack Assetpack, assetpack_tag_id TagID, vptr TagValue)
-
-#endif
-
-#ifdef INCLUDE_SOURCE
-
-internal s08
+s08
 CompareAssetpackTagString(vptr A, vptr B, vptr Param)
 {
 	u64		Unserialize = *(u64 *) Param;
@@ -212,7 +38,7 @@ CompareAssetpackTagString(vptr A, vptr B, vptr Param)
 	return Mem_Cmp(AText, BStr->Text, Len);
 }
 
-internal assetpack_registry *
+assetpack_registry *
 FindTagRegistry(assetpack Assetpack, assetpack_tag_id TagID)
 {
 	type Type = MakeMemberType(TYPEID_U32, 0, sizeof(assetpack_registry));
@@ -228,7 +54,7 @@ FindTagRegistry(assetpack Assetpack, assetpack_tag_id TagID)
 	);
 }
 
-internal assetpack_tag *
+assetpack_tag *
 FindTagEntry(assetpack Assetpack, assetpack_tag_id TagID, vptr TagValue)
 {
 	assetpack_registry *Registry = FindTagRegistry(Assetpack, TagID);
@@ -252,7 +78,7 @@ FindTagEntry(assetpack Assetpack, assetpack_tag_id TagID, vptr TagValue)
 }
 
 // TODO: Fix this whole mess up
-//  internal assetpack_asset **
+//  assetpack_asset **
 //  FindAssetsFromPartialTags(
 //  	assetpack		 *Assetpack,
 //  	u32				  TypeCount,
@@ -314,7 +140,7 @@ FindTagEntry(assetpack Assetpack, assetpack_tag_id TagID, vptr TagValue)
 //  	}
 //  }
 //
-//  internal assetpack_asset *
+//  assetpack_asset *
 //  FindFirstAssetFromPartialTags(assetpack Assetpack, u32 TypeCount,
 //  assetpack_tag_id *TagIDs, vptr *TagValues)
 //  {
@@ -331,7 +157,7 @@ FindTagEntry(assetpack Assetpack, assetpack_tag_id TagID, vptr TagValue)
 //  	return Result;
 //  }
 //
-//  internal assetpack_asset *
+//  assetpack_asset *
 //  FindFirstAssetFromExactTags(assetpack Assetpack, u32 TypeCount,
 //  assetpack_tag_id *TagIDs, vptr *TagValues)
 //  {
@@ -340,7 +166,7 @@ FindTagEntry(assetpack Assetpack, assetpack_tag_id TagID, vptr TagValue)
 //  TagValues);
 //  }
 
-internal assetpack_asset *
+assetpack_asset *
 FindFirstAssetFromExactTag(
 	assetpack		 Assetpack,
 	assetpack_tag_id TagID,
@@ -352,7 +178,7 @@ FindFirstAssetFromExactTag(
 	return Tag->Assets[0];
 }
 
-internal assetpack
+assetpack
 File_LoadAssetpack(c08 *FileName, heap *Heap)
 {
 	assetpack Assetpack;
@@ -432,10 +258,10 @@ File_LoadAssetpack(c08 *FileName, heap *Heap)
 	random
 */
 
-internal void
+void
 BeginAssetpack(assetpack_gen *Assetpack, heap *Heap)
 {
-	Assetpack->Header	  = (assetpack_header){ 0 };
+	Assetpack->Header	  = (assetpack_header){0};
 	Assetpack->Registries = Heap_Allocate(Heap, 0);
 	Assetpack->Tags		  = Heap_Allocate(Heap, 0);
 	Assetpack->TagData	  = Heap_Allocate(Heap, 0);
@@ -444,8 +270,8 @@ BeginAssetpack(assetpack_gen *Assetpack, heap *Heap)
 
 	Mem_Set(Assetpack->RegistryMap, U32_MAX, TAG_Count * sizeof(u32));
 
-	Assetpack->Padding	   = (v2u32){ 1, 1 };
-	Assetpack->AtlasDims   = (v2u32){ 512, 512 };
+	Assetpack->Padding	   = (v2u32){1, 1};
+	Assetpack->AtlasDims   = (v2u32){512, 512};
 	Assetpack->AtlasCount  = 0;
 	Assetpack->AtlasOffset = 0;
 
@@ -456,12 +282,12 @@ BeginAssetpack(assetpack_gen *Assetpack, heap *Heap)
 
 	Assetpack->NullPackerNode = Stack_Allocate(sizeof(binpacker_node));
 	Assetpack->NullPackerNode->AtlasIndex = 0;
-	Assetpack->NullPackerNode->Pos		  = (v2u32){ 0 };
-	Assetpack->NullPackerNode->Size		  = (v2u32){ 0 };
+	Assetpack->NullPackerNode->Pos		  = (v2u32){0};
+	Assetpack->NullPackerNode->Size		  = (v2u32){0};
 	Assetpack->NullPackerNode->Next		  = Assetpack->NullPackerNode;
 }
 
-internal void
+void
 EndAssetpack(assetpack_gen *Assetpack, c08 *FileName)
 {
 	assetpack_registry *Registries = Assetpack->Registries->Data;
@@ -498,7 +324,7 @@ EndAssetpack(assetpack_gen *Assetpack, c08 *FileName)
 
 	u32 AtlasSize =
 		Assetpack->AtlasDims.X * Assetpack->AtlasDims.Y * sizeof(v4u08);
-	bitmap_header BitmapHeader = { 0 };
+	bitmap_header BitmapHeader = {0};
 	BitmapHeader.Signature[0]  = 'B';
 	BitmapHeader.Signature[1]  = 'M';
 	BitmapHeader.FileSize	   = sizeof(bitmap_header) + AtlasSize;
@@ -584,7 +410,7 @@ EndAssetpack(assetpack_gen *Assetpack, c08 *FileName)
 	Heap_Free(Assetpack->AssetData);
 }
 
-internal void
+void
 DefineRegistry(
 	assetpack_gen	*Assetpack,
 	assetpack_tag_id TagType,
@@ -637,7 +463,7 @@ DefineRegistry(
 	Assetpack->Header.RegistryCount++;
 }
 
-internal assetpack_asset *
+assetpack_asset *
 AddAsset(assetpack_gen *Assetpack, asset_type Type)
 {
 	u32 Size = 0;
@@ -678,7 +504,7 @@ AddAsset(assetpack_gen *Assetpack, asset_type Type)
 	return Asset;
 }
 
-internal void
+void
 AddTag(
 	assetpack_gen	*Assetpack,
 	assetpack_asset *Asset,
@@ -794,7 +620,7 @@ AddTag(
 	Assetpack->Header.TagDataSize += sizeof(assetpack_asset *);
 }
 
-internal void
+void
 AddToAtlas(
 	assetpack_gen	*Assetpack,
 	assetpack_asset *Asset,
@@ -820,7 +646,7 @@ AddToAtlas(
 	AssetNode->Next->Prev = AssetNode;
 }
 
-internal void
+void
 MakeAtlas(assetpack_gen *Assetpack, v4u08 BorderColor)
 {
 	asset_node	   *NullAssetNode = Assetpack->NullAssetNode;
@@ -947,7 +773,7 @@ MakeAtlas(assetpack_gen *Assetpack, v4u08 BorderColor)
 				);
 				for (u32 Y = 0; Y < Asset->Header.Size.Y; Y++) {
 					for (u32 X = 0; X < Asset->Header.Size.X; X++) {
-						v4u08 Color = { Src->Z, Src->Y, Src->X, 255 };
+						v4u08 Color = {Src->Z, Src->Y, Src->X, 255};
 						Bitmap[INDEX_2D(X, Y, AtlasDims.X)] = Color;
 						Src++;
 					}
@@ -979,8 +805,7 @@ MakeAtlas(assetpack_gen *Assetpack, v4u08 BorderColor)
 					NewNode->Prev->Next = NewNode;
 					NewNode->Next->Prev = NewNode;
 					NewNode->Pos		= Node->Pos;
-					NewNode->Size =
-						(v2u32){ Pos.X - Node->Pos.X, Node->Size.Y };
+					NewNode->Size = (v2u32){Pos.X - Node->Pos.X, Node->Size.Y};
 				}
 
 				if (Node->Pos.X < Pos2.X && Pos2.X < NodePos2.X) {
@@ -990,9 +815,8 @@ MakeAtlas(assetpack_gen *Assetpack, v4u08 BorderColor)
 					NewNode->Next		= Node->Next;
 					NewNode->Prev->Next = NewNode;
 					NewNode->Next->Prev = NewNode;
-					NewNode->Pos		= (v2u32){ Pos2.X, Node->Pos.Y };
-					NewNode->Size =
-						(v2u32){ NodePos2.X - Pos2.X, Node->Size.Y };
+					NewNode->Pos		= (v2u32){Pos2.X, Node->Pos.Y};
+					NewNode->Size = (v2u32){NodePos2.X - Pos2.X, Node->Size.Y};
 				}
 			}
 
@@ -1005,8 +829,7 @@ MakeAtlas(assetpack_gen *Assetpack, v4u08 BorderColor)
 					NewNode->Prev->Next = NewNode;
 					NewNode->Next->Prev = NewNode;
 					NewNode->Pos		= Node->Pos;
-					NewNode->Size =
-						(v2u32){ Node->Size.X, Pos.Y - Node->Pos.Y };
+					NewNode->Size = (v2u32){Node->Size.X, Pos.Y - Node->Pos.Y};
 				}
 
 				if (Node->Pos.Y < Pos2.Y && Pos2.Y < NodePos2.Y) {
@@ -1016,9 +839,8 @@ MakeAtlas(assetpack_gen *Assetpack, v4u08 BorderColor)
 					NewNode->Next		= Node->Next;
 					NewNode->Prev->Next = NewNode;
 					NewNode->Next->Prev = NewNode;
-					NewNode->Pos		= (v2u32){ Node->Pos.X, Pos2.Y };
-					NewNode->Size =
-						(v2u32){ Node->Size.X, NodePos2.Y - Pos2.Y };
+					NewNode->Pos		= (v2u32){Node->Pos.X, Pos2.Y};
+					NewNode->Size = (v2u32){Node->Size.X, NodePos2.Y - Pos2.Y};
 				}
 			}
 
@@ -1056,14 +878,14 @@ MakeAtlas(assetpack_gen *Assetpack, v4u08 BorderColor)
 	Asset->Atlas.DataOffset = 0;
 	Asset->Atlas.Size		= AtlasDims;
 	Asset->Atlas.Count		= AtlasCount;
-	AddTag(Assetpack, Asset, TAG_ATLAS_DESC, &(u32){ 0 });
+	AddTag(Assetpack, Asset, TAG_ATLAS_DESC, &(u32){0});
 
 	Assetpack->AtlasCount			= AtlasCount;
 	Assetpack->AtlasOffset			= AtlasesOffset;
 	Assetpack->Header.AssetDataSize = Assetpack->AssetData->Size;
 }
 
-internal void
+void
 File_CreateAssetpack(c08 *FileName, heap *Heap, r32 FontSize)
 {
 	Stack_Push();
@@ -1096,7 +918,7 @@ File_CreateAssetpack(c08 *FileName, heap *Heap, r32 FontSize)
 		Asset->Font.LineGap = Font.hhea->LineGap * UnitScale;
 		AddTag(&Assetpack, Asset, TAG_FONT_NAME, &FontName);
 		AddTag(&Assetpack, Asset, TAG_FONT_STYLE, &FontStyle);
-		AddTag(&Assetpack, Asset, TAG_FONT_DESC, &(u32){ 0 });
+		AddTag(&Assetpack, Asset, TAG_FONT_DESC, &(u32){0});
 
 		for (u32 Codepoint = ' '; Codepoint <= '~'; Codepoint++) {
 			u32 GlyphIndex = Font_GetGlyphIndex(Font, Codepoint);
@@ -1106,7 +928,7 @@ File_CreateAssetpack(c08 *FileName, heap *Heap, r32 FontSize)
 
 			Asset = AddAsset(&Assetpack, ASSET_GLYPH);
 			Asset->Header.Size =
-				(v2u32){ Glyph.Size.X * FontSize, Glyph.Size.Y * FontSize };
+				(v2u32){Glyph.Size.X * FontSize, Glyph.Size.Y * FontSize};
 			Asset->Glyph.AdvanceX = Glyph.Advance;
 			Asset->Glyph.Bearing  = Glyph.Bearing;
 			Asset->Glyph.SizeR	  = Glyph.Size;
@@ -1134,7 +956,7 @@ File_CreateAssetpack(c08 *FileName, heap *Heap, r32 FontSize)
 
 			Asset = AddAsset(&Assetpack, ASSET_TEXTURE);
 			Asset->Header.Size =
-				(v2u32){ BitmapHeader.Width, BitmapHeader.Height };
+				(v2u32){BitmapHeader.Width, BitmapHeader.Height};
 
 			u32 HandleIndex = 0;
 			AddToAtlas(
@@ -1157,7 +979,7 @@ File_CreateAssetpack(c08 *FileName, heap *Heap, r32 FontSize)
 
 			Asset = AddAsset(&Assetpack, ASSET_TEXTURE);
 			Asset->Header.Size =
-				(v2u32){ BitmapHeader.Width, BitmapHeader.Height };
+				(v2u32){BitmapHeader.Width, BitmapHeader.Height};
 
 			u32 HandleIndex = 0;
 			AddToAtlas(
@@ -1172,12 +994,10 @@ File_CreateAssetpack(c08 *FileName, heap *Heap, r32 FontSize)
 			AddTag(&Assetpack, Asset, TAG_UI_TEXTURE, &I);
 		}
 
-		v4u08 BorderColor = { 0, 0, 0, 255 };
+		v4u08 BorderColor = {0, 0, 0, 255};
 		MakeAtlas(&Assetpack, BorderColor);
 	}
 	EndAssetpack(&Assetpack, FileName);
 
 	Stack_Pop();
 }
-
-#endif

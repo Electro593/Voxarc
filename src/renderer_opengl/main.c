@@ -7,136 +7,32 @@
 *                                                                             *
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
-#if !defined(INCLUDE_SOURCE) && !defined(INCLUDE_HEADER)
-#ifdef _RENDERER_OPENGL_MODULE
-#define _RENDERER_MODULE
-#endif
+#include "module.h"
 
-#include <shared.h>
-#include <platform/shared.h>
-
-#define INCLUDE_HEADER
-#include <util/main.c>
-#include <platform/main.c>
-#include <renderer.h>
-#include <base/main.c>
-#include "main.c"
-#undef INCLUDE_HEADER
-
-#define INCLUDE_SOURCE
 #include <platform/opengl.h>
-#include "main.c"
-#undef INCLUDE_SOURCE
-#else
-#ifdef INCLUDE_SOURCE
-global renderer_state _G;
-global renderer_funcs _F;
-#endif
+#include <platform/platform.h>
+#include <platform/shared.h>
+#include <renderer/renderer.h>
+#include <shared.h>
+#include <util/file.h>
+#include <util/memory.h>
+#include <util/scalar.h>
+#include <util/string.h>
+#include <util/vector.h>
 
-#include "mesh.c"
+renderer_state _G;
 
-#ifdef INCLUDE_HEADER
-
-#define RENDERER_OPENGL_MODULE_NAME CStringL("renderer_opengl")
-
-typedef enum shader_id {
-	ShaderID_P3,
-	ShaderID_PC2,
-	ShaderID_PC3,
-	ShaderID_PT3,
-	ShaderID_Glyph,
-	ShaderID_PNM3,
-
-	Shader_Count
-} shader_id;
-
-c08 *ShaderPaths[] = {
-	SHADERS_DIR "p.vert",
-	SHADERS_DIR "p.frag",
-	SHADERS_DIR "pc2.vert",
-	SHADERS_DIR "pc2.frag",
-	SHADERS_DIR "pc3.vert",
-	SHADERS_DIR "pc3.frag",
-	SHADERS_DIR "pt.vert",
-	SHADERS_DIR "pt.frag",
-	SHADERS_DIR "glyph.vert",
-	SHADERS_DIR "glyph.frag",
-	SHADERS_DIR "pnc3.vert",
-	SHADERS_DIR "pnc3.frag",
-};
-
-typedef struct shader {
-	mesh Mesh;
-
-	datetime VertLastModified;
-	datetime FragLastModified;
-
-	u32 Program;
-	b08 Initialized;
-} shader;
-
-typedef struct renderer_state {
-	u32 VAO;
-	u32 VBO;
-	u32 EBO;
-
-	shader Shaders[Shader_Count];
-
-	m4x4r32 OrthographicMatrix;
-	m4x4r32 PerspectiveMatrix;
-	m4x4r32 ViewMatrix;
-
-	v2u32 WindowSize;
-
-	heap *Heap;
-
-	assetpack Assetpack;
-
-	HEAP(ui_component) Components;
-
-	ui_font Font;
-	u32		ObjectIndex;
-} renderer_state;
-#endif
-
-#ifdef INCLUDE_SOURCE
-external void
+void
 Load(platform_state *Platform, platform_module *Module)
 {
-	_F = (renderer_funcs){
-#define EXPORT(R, N, ...) N,
-#define X RENDERER_FUNCS
-#include <x.h>
-	};
+	Module->Data = &_G;
 
-	Module->Data  = &_G;
-	Module->Funcs = &_F;
-
-	platform_funcs *PlatformFuncs = Platform->Funcs;
-#define EXPORT(R, N, ...) N = PlatformFuncs->N;
-#define X PLATFORM_FUNCS
-#include <x.h>
-
-	platform_module *UtilModule = Platform_LoadModule(UTIL_MODULE_NAME);
-	util_funcs		*UtilFuncs	= UtilModule->Funcs;
-#define EXPORT(R, N, ...) N = UtilFuncs->N;
-#define X UTIL_FUNCS
-#include <x.h>
-
-	platform_module *GameModule = Platform_LoadModule(BASE_MODULE_NAME);
-	game_funcs		*GameFuncs	= GameModule->Funcs;
-#define EXPORT(R, N, ...) N = GameFuncs->N;
-#define X GAME_FUNCS
-#include <x.h>
-
-	opengl_funcs *OpenGLFuncs = Platform_LoadOpenGL();
-#define IMPORT(R, N, ...) OpenGL_##N = OpenGLFuncs->OpenGL_##N;
-#define X OPENGL_FUNCS
-#include <x.h>
+	platform_module *UtilModule = Platform_LoadModule(STR("util"));
+	platform_module *GameModule = Platform_LoadModule(STR("base"));
 }
 
 #ifdef _DEBUG
-internal void
+void
 OpenGL_DebugCallback(
 	opengl_debug_source	  Source,
 	opengl_debug_type	  Type,
@@ -151,7 +47,7 @@ OpenGL_DebugCallback(
 }
 #endif
 
-internal u32
+u32
 Renderer_LoadProgram(c08 *VertFileName, c08 *FragFileName)
 {
 	Stack_Push();
@@ -216,7 +112,7 @@ Renderer_LoadProgram(c08 *VertFileName, c08 *FragFileName)
 	return Program;
 }
 
-internal void
+void
 Renderer_LoadShader(
 	renderer_state *Renderer,
 	shader_id		ShaderID,
@@ -254,12 +150,12 @@ Renderer_LoadShader(
 		Shader->Program = Renderer_LoadProgram(VertName, FragName);
 
 		assetpack_atlas Atlas = FindFirstAssetFromExactTag(
-			Renderer->Assetpack,
-			TAG_ATLAS_DESC,
-			&(u32){ 0 }
+									Renderer->Assetpack,
+									TAG_ATLAS_DESC,
+									&(u32){0}
 		)
 									->Atlas;
-		m4x4r32 VPMatrix =
+		m4x4r32			VPMatrix =
 			M4x4r32_Mul(Renderer->PerspectiveMatrix, Renderer->ViewMatrix);
 
 		if (!Shader->Initialized) {
@@ -345,9 +241,9 @@ Renderer_LoadShader(
 
 			if (FLAG_SET(Flags, MESH_HAS_MATERIALS)) {
 				material Material = {
-					(v3u08){ 150, 150, 160 },
-					(v3u08){ 170, 170, 170 },
-					(v3u08){ 200, 200, 200 },
+					(v3u08){150, 150, 160},
+					(v3u08){170, 170, 170},
+					(v3u08){200, 200, 200},
 					2,
 					0
 				};
@@ -436,7 +332,7 @@ Renderer_LoadShader(
 	}
 }
 
-internal void
+void
 Renderer_Resize(
 	v2u32	 NewSize,
 	m4x4r32 *OrthographicMatrix,
@@ -488,7 +384,7 @@ Renderer_Resize(
 	OpenGL_Scissor(Pos.X, Pos.Y, Size.X, Size.Y);
 }
 
-internal void
+void
 Renderer_SetUniform_V3r32(
 	renderer_state *Renderer,
 	u32				ShaderID,
@@ -500,7 +396,7 @@ Renderer_SetUniform_V3r32(
 	OpenGL_Uniform3f(Uniform, Value.X, Value.Y, Value.Z);
 }
 
-internal void
+void
 Renderer_SetUniform_M4x4r32(
 	renderer_state *Renderer,
 	u32				ShaderID,
@@ -514,7 +410,7 @@ Renderer_SetUniform_M4x4r32(
 	OpenGL_UniformMatrix4fv(Uniform, Count, Transpose, Value.E);
 }
 
-internal void
+void
 Renderer_Draw(
 	platform_state *Platform,
 	game_state	   *Game,
@@ -569,7 +465,7 @@ Renderer_Draw(
 	mesh_object Object	 = MakeUIStringObject(
 		Renderer->Heap,
 		UIString,
-		(v2u32){ 10, 0 },
+		(v2u32){10, 0},
 		Renderer->WindowSize
 	);
 	FreeUIString(UIString);
@@ -616,7 +512,7 @@ Renderer_Draw(
 	Stack_Pop();
 }
 
-internal void
+void
 Renderer_Init(platform_state *Platform)
 {
 	renderer_state *Renderer = &_G;
@@ -696,14 +592,14 @@ Renderer_Init(platform_state *Platform)
 	ui_component *Root			= Components + 0;
 	*Root						= DEFAULT_COMPONENT;
 	Root->Style.Visible			= FALSE;
-	Root->Style.Size			= (v2u32){ (u32) -1, (u32) -1 };
-	Root->Style.Padding			= (v4u32){ 20, 20, 20, 20 };
+	Root->Style.Size			= (v2u32){(u32) -1, (u32) -1};
+	Root->Style.Padding			= (v4u32){20, 20, 20, 20};
 	Root->Style.ZIndex			= 0;
 	Root->Style.FontSize		= 30;
 	Root->Style.TabSize			= 80;
-	Root->Style.BackgroundColor = (v4u08){ 100, 100, 100, 255 };
-	Root->Style.BorderColor		= (v4u08){ 20, 20, 20, 255 };
-	Root->Style.BorderSize		= (v4u32){ 2, 2, 2, 2 };
+	Root->Style.BackgroundColor = (v4u08){100, 100, 100, 255};
+	Root->Style.BorderColor		= (v4u08){20, 20, 20, 255};
+	Root->Style.BorderSize		= (v4u32){2, 2, 2, 2};
 	Root->Style.Font			= &Renderer->Font;
 
 	ui_component *DebugText = Components + 1;
@@ -714,11 +610,9 @@ Renderer_Init(platform_state *Platform)
 		Mesh_ReserveObject(&Renderer->Shaders[ShaderID_Glyph].Mesh, 0, 0);
 }
 
-external void
+void
 Deinit(platform_state *Platform)
 {
 	for (usize I = 0; I < Shader_Count; I++)
 		if (_G.Shaders[I].Initialized) Mesh_Free(&_G.Shaders[I].Mesh);
 }
-#endif
-#endif

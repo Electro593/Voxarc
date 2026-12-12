@@ -7,19 +7,24 @@
 *                                                                             *
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
-#ifdef INCLUDE_SOURCE
+#include <platform/opengl.h>
+#include <renderer/renderer.h>
+#include <shared.h>
+#include <util/memory.h>
+#include <util/scalar.h>
+#include <util/vector.h>
 
-internal v4s16
+v4s16
 Mesh_EncodePosition(v3r32 P)
 {
 	P		= V3r32_Clamp(P, -1, 1);
 	P		= V3r32_MulS(P, S16_MAX);
 	v3s32 I = V3r32_ToV3s32(P);
-	v4s16 E = { I.X, I.Y, I.Z, S16_MAX };
+	v4s16 E = {I.X, I.Y, I.Z, S16_MAX};
 	return E;
 }
 
-internal u32
+u32
 Mesh_EncodeNormal(v3r32 N)
 {
 	N		= V3r32_Clamp(N, -1, 1);
@@ -32,7 +37,7 @@ Mesh_EncodeNormal(v3r32 N)
 	return E;
 }
 
-internal void
+void
 Mesh_Bind(mesh *Mesh)
 {
 	OpenGL_UseProgram(*Mesh->Program);
@@ -58,7 +63,7 @@ Mesh_Bind(mesh *Mesh)
 	}
 }
 
-internal void
+void
 Mesh_Init(mesh *Mesh, heap *Heap, u32 *Program, mesh_flags Flags)
 {
 	Assert(Mesh);
@@ -182,18 +187,18 @@ Mesh_Init(mesh *Mesh, heap *Heap, u32 *Program, mesh_flags Flags)
 	Assert(Offset == Stride);
 }
 
-internal vptr
+vptr
 Mesh_GetVertices(mesh *Mesh, u32 ObjectIndex)
 {
 	u32 Offset = ((s32 *) Mesh->VertexOffsets->Data)[ObjectIndex];
 	return (u08 *) Mesh->Vertices->Data + Offset * Mesh->VertexSize;
 }
 
-internal m4x4r32 *
+m4x4r32 *
 Mesh_GetMatrix(mesh *Mesh, u32 ObjectIndex)
 { return (m4x4r32 *) Mesh->Matrices->Data + ObjectIndex; }
 
-internal u32
+u32
 Mesh_ReserveObject(mesh *Mesh, u32 VertexCount, u32 IndexCount)
 {
 	Heap_Resize(Mesh->Matrices, Mesh->Matrices->Size + sizeof(m4x4r32));
@@ -229,7 +234,7 @@ Mesh_ReserveObject(mesh *Mesh, u32 VertexCount, u32 IndexCount)
 	return Mesh->ObjectCount - 1;
 }
 
-internal void
+void
 Mesh_AddObjects(mesh *Mesh, u32 ObjectCount, mesh_object **Objects)
 {
 	u64 AddedVerticesSize = 0, AddedIndicesSize = 0;
@@ -307,7 +312,7 @@ Mesh_AddObjects(mesh *Mesh, u32 ObjectCount, mesh_object **Objects)
 	Mesh->ObjectCount += ObjectCount;
 }
 
-internal void
+void
 Mesh_UpdateVertices(mesh *Mesh, mesh_object Object)
 {
 	// TODO: This doesn't correctly work with VertexCounts. It just maintains
@@ -383,7 +388,7 @@ Mesh_UpdateVertices(mesh *Mesh, mesh_object Object)
 	}
 }
 
-internal void
+void
 Mesh_UpdateIndices(mesh *Mesh, mesh_object Object)
 {
 	Assert(Mesh->Flags & MESH_HAS_ELEMENTS);
@@ -446,7 +451,7 @@ Mesh_UpdateIndices(mesh *Mesh, mesh_object Object)
 		);
 }
 
-internal void
+void
 Mesh_UpdateMatrix(mesh *Mesh, mesh_object Object)
 {
 	m4x4r32 Matrix = M4x4r32_Mul(
@@ -464,7 +469,7 @@ Mesh_UpdateMatrix(mesh *Mesh, mesh_object Object)
 }
 
 // TODO: Make this a per-object update for shrinking
-internal void
+void
 Mesh_Update(mesh *Mesh)
 {
 	Mesh_Bind(Mesh);
@@ -546,7 +551,7 @@ Mesh_Update(mesh *Mesh)
 	Mesh->Flags &= ~MESH_IS_DIRTY;
 }
 
-internal void
+void
 Mesh_DrawPartial(mesh *Mesh, u32 DrawMode, u32 ObjectOffset, u32 ObjectCount)
 {
 	if (!Mesh->Program) return;
@@ -596,11 +601,11 @@ Mesh_DrawPartial(mesh *Mesh, u32 DrawMode, u32 ObjectOffset, u32 ObjectCount)
 	}
 }
 
-internal void
+void
 Mesh_Draw(mesh *Mesh, u32 DrawMode)
 { Mesh_DrawPartial(Mesh, DrawMode, 0, Mesh->ObjectCount); }
 
-internal void
+void
 Mesh_Free(mesh *Mesh)
 {
 	Heap_Free(Mesh->VertexOffsets);
@@ -612,11 +617,9 @@ Mesh_Free(mesh *Mesh)
 	Heap_Free(Mesh->Vertices);
 }
 
-internal void
+void
 Mesh_FreeObject(mesh_object Object)
 {
 	Heap_Free(Object.Vertices);
 	Heap_Free(Object.Indices);
 }
-
-#endif

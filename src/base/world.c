@@ -7,58 +7,22 @@
 *                                                                             *
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
-#ifdef INCLUDE_HEADER
+#include <base/base.h>
+#include <renderer/renderer.h>
+#include <shared.h>
+#include <util/memory.h>
+#include <util/scalar.h>
+#include <util/vector.h>
 
-#define BLOCK_TEXTURE_PREFIX "assets/blocks/"
-
-#define BLOCK_TYPES \
-   ENUM(TEST,  test) \
-   ENUM(GRASS, grass) \
-   ENUM(DIRT,  dirt) \
-   ENUM(STONE, stone)
-
-typedef enum block_type {
-	BLOCK_NONE,
-
-#define ENUM(EnumName, FileName) BLOCK_##EnumName,
-	BLOCK_TYPES
-#undef ENUM
-
-		BLOCK_Count
-} block_type;
-
-global c08 *BlockTexturePaths[BLOCK_Count] = { "",
-
+c08 *BlockTexturePaths[BLOCK_Count] = {
+	"",
 #define ENUM(EnumName, FileName) BLOCK_TEXTURE_PREFIX #FileName ".bmp",
 	BLOCK_TYPES
 #undef ENUM
 };
 
-typedef struct chunk {
-	v3s32 Pos;
-	HEAP(block_type) Blocks;
-	mesh_object Object;
-} chunk;
-
-typedef union region_node {
-	u16 Chunks[8];
-	u16 Children[8];
-} region_node;
-
-typedef struct region {
-	v3s32 Pos;
-	HEAP(chunk) Chunks;
-	HEAP(region_node) Nodes;
-} region;
-
-global v3u32 ChunkDims	= { 16, 16, 16 };
-global v3u32 RegionDims = { 16, 16, 16 };
-
-#define WORLD_FUNCS
-
-#endif
-
-#ifdef INCLUDE_SOURCE
+v3u32 ChunkDims	 = {16, 16, 16};
+v3u32 RegionDims = {16, 16, 16};
 
 /*
 
@@ -74,7 +38,7 @@ global v3u32 RegionDims = { 16, 16, 16 };
 
 */
 
-global u32 CubePositions[] = {
+u32 CubePositions[] = {
 	0b01100000000110000000011000000001,
 	0b01100000000110000000010111111111,
 	0b01100000000101111111110111111111,
@@ -85,10 +49,10 @@ global u32 CubePositions[] = {
 	0b01011111111101111111111000000001,
 };
 
-internal b08
+b08
 GetChunk(region *Region, v3s32 Pos, u32 *ChunkIndexOut)
 {
-	v3u32 Start	   = { 0 };
+	v3u32 Start	   = {0};
 	v3u32 Dims	   = RegionDims;
 	u32	  PrevNode = 0;
 
@@ -97,7 +61,7 @@ GetChunk(region *Region, v3s32 Pos, u32 *ChunkIndexOut)
 
 	while (TRUE) {
 		Dims	= V3u32_DivS(Dims, 2);
-		v3u32 I = { 0, 0, 0 };
+		v3u32 I = {0, 0, 0};
 		if (Pos.X >= Start.X + Dims.X) I.X++, Start.X += Dims.X;
 		if (Pos.Y >= Start.Y + Dims.Y) I.Y++, Start.Y += Dims.Y;
 		if (Pos.Z >= Start.Z + Dims.Z) I.Z++, Start.Z += Dims.Z;
@@ -115,19 +79,19 @@ GetChunk(region *Region, v3s32 Pos, u32 *ChunkIndexOut)
 	}
 }
 
-internal chunk *
+chunk *
 AddChunkToRegion(region *Region, v3s32 ChunkPos)
 {
 	chunk *Chunk;
 
-	v3u32		 Start	  = { 0 };
+	v3u32		 Start	  = {0};
 	v3u32		 Dims	  = RegionDims;
 	u32			 PrevNode = 0;
 	region_node *Nodes	  = Region->Nodes->Data;
 	chunk		*Chunks	  = Region->Chunks->Data;
 	while (TRUE) {
 		Dims	= V3u32_DivS(Dims, 2);
-		v3u32 I = { 0, 0, 0 };
+		v3u32 I = {0, 0, 0};
 		if (ChunkPos.X >= Start.X + Dims.X) I.X++, Start.X += Dims.X;
 		if (ChunkPos.Y >= Start.Y + Dims.Y) I.Y++, Start.Y += Dims.Y;
 		if (ChunkPos.Z >= Start.Z + Dims.Z) I.Z++, Start.Z += Dims.Z;
@@ -168,7 +132,7 @@ AddChunkToRegion(region *Region, v3s32 ChunkPos)
 	return Chunk;
 }
 
-internal void
+void
 MakeChunk(
 	heap   *Heap,
 	region *Region,
@@ -258,7 +222,7 @@ MakeChunk(
 			for (u32 X = 0; X < C.X; X++) {
 				for (u32 F = 0; F < 6; F++) {
 					// Setup
-					v3u32 P = { X, Y, Z };
+					v3u32 P = {X, Y, Z};
 
 					u32 S  = F / 2;
 					u32 S1 = (S == 0) ? 2 : 0;
@@ -385,8 +349,8 @@ MakeChunk(
 
 					// Maps the Face index to the UV ordering. Not sure what
 					// the pattern is for this, but it works.
-					u32 K[] = { 0, 1, 2, 1, 1, 0 };
-					u32 R[] = { 0b00, 0b01, 0b11, 0b10, 0b00, 0b01, 0b11 };
+					u32 K[] = {0, 1, 2, 1, 1, 0};
+					u32 R[] = {0b00, 0b01, 0b11, 0b10, 0b00, 0b01, 0b11};
 
 					*Vertex++ = (pt_vertex){
 						Mesh_EncodePosition(P0),
@@ -429,7 +393,7 @@ MakeChunk(
 	Chunk->Object.RotationMatrix = M4x4r32_I;
 }
 
-internal b08
+b08
 CollidesWithBlock(
 	chunk Chunk,
 	v3u32 BlockPos,
@@ -466,7 +430,7 @@ CollidesWithBlock(
  - Short indices, like relative pointers, for octree accessing
 */
 
-internal void
+void
 MakeNonVoxelChunk(
 	heap   *Heap,
 	random *Random,
@@ -509,7 +473,7 @@ MakeNonVoxelChunk(
 			VerticesR[INDEX_2D(X, Z, VertexCountX)] = Pos;
 
 			pnm_vertex *Vertex = Vertices + INDEX_2D(X, Z, VertexCountX);
-			*Vertex			   = (pnm_vertex){ Mesh_EncodePosition(Pos), 0, 0 };
+			*Vertex			   = (pnm_vertex){Mesh_EncodePosition(Pos), 0, 0};
 		}
 	}
 
@@ -544,22 +508,22 @@ MakeNonVoxelChunk(
 			v3r32 TL, TM, TR, BL, BM, BR;
 
 			if (X == 0 || Z == 0) {
-				BL = (v3r32){ 0 };
-				BM = (v3r32){ 0 };
+				BL = (v3r32){0};
+				BM = (v3r32){0};
 			} else {
 				BL = Normals[2 * INDEX_2D(X - 1, Z - 1, SquareCountX) + 1];
 				BM = Normals[2 * INDEX_2D(X - 1, Z - 1, SquareCountX) + 0];
 			}
 
-			if (X == VertexCountX - 1 || Z == 0) BR = (v3r32){ 0 };
+			if (X == VertexCountX - 1 || Z == 0) BR = (v3r32){0};
 			else BR = Normals[2 * INDEX_2D(X, Z - 1, SquareCountX) + 1];
 
-			if (X == 0 || Z == VertexCountZ - 1) TL = (v3r32){ 0 };
+			if (X == 0 || Z == VertexCountZ - 1) TL = (v3r32){0};
 			else TL = Normals[2 * INDEX_2D(X - 1, Z, SquareCountX) + 0];
 
 			if (X == VertexCountX - 1 || Z == VertexCountZ - 1) {
-				TM = (v3r32){ 0 };
-				TR = (v3r32){ 0 };
+				TM = (v3r32){0};
+				TR = (v3r32){0};
 			} else {
 				TR = Normals[2 * INDEX_2D(X, Z, SquareCountX) + 0];
 				TM = Normals[2 * INDEX_2D(X, Z, SquareCountX) + 1];
@@ -584,5 +548,3 @@ MakeNonVoxelChunk(
 	Chunk->Object.ScalingMatrix	 = M4x4r32_Scaling(8, 8, 8);
 	Chunk->Object.RotationMatrix = M4x4r32_I;
 }
-
-#endif

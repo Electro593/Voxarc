@@ -7,7 +7,12 @@
 *                                                                             *
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
-#ifdef INCLUDE_HEADER
+#pragma once
+
+#include <platform/shared.h>
+#include <shared.h>
+#include <util/memory.h>
+#include <util/vector.h>
 typedef struct p_vertex {
 	v4s16 Position;
 	// u32 Position;
@@ -69,9 +74,9 @@ typedef enum mesh_flags {
 	MESH_HAS_MATERIALS = 0x1000 | MESH_HAS_COLORS,
 
 	MESH_IS_DIRTY = MESH_GROW_VERTEX_BUFFER
-				  | MESH_GROW_INDEX_BUFFER
-				  | MESH_GROW_TEXTURE_BUFFER
-				  | MESH_GROW_MATRIX_BUFFER
+		| MESH_GROW_INDEX_BUFFER
+		| MESH_GROW_TEXTURE_BUFFER
+		| MESH_GROW_MATRIX_BUFFER
 } mesh_flags;
 
 typedef struct mesh_object {
@@ -121,47 +126,42 @@ typedef struct mesh {
 	heap_handle *Materials;
 } mesh;
 
-#define MESH_FUNCS \
-	EXPORT(v4s16, Mesh_EncodePosition, v3r32 P) \
-	EXPORT(u32, Mesh_EncodeNormal, v3r32 N) \
-	EXPORT(vptr, Mesh_GetVertices, mesh *Mesh, u32 ObjectIndex) \
-	EXPORT(m4x4r32*, Mesh_GetMatrix, mesh *Mesh, u32 ObjectIndex) \
-	EXPORT(u32, Mesh_ReserveObject, mesh *Mesh, u32 VertexCount, u32 IndexCount) \
-	EXPORT(void, Mesh_AddObjects, mesh *Mesh, u32 ObjectCount, mesh_object **Objects) \
-	EXPORT(void, Mesh_Update, mesh *Mesh) \
-	EXPORT(void, Mesh_FreeObject, mesh_object Object)
+exported v4s16	  Mesh_EncodePosition(v3r32 P);
+exported u32	  Mesh_EncodeNormal(v3r32 N);
+exported vptr	  Mesh_GetVertices(mesh *Mesh, u32 ObjectIndex);
+exported m4x4r32 *Mesh_GetMatrix(mesh *Mesh, u32 ObjectIndex);
+exported u32 Mesh_ReserveObject(mesh *Mesh, u32 VertexCount, u32 IndexCount);
+exported void
+Mesh_AddObjects(mesh *Mesh, u32 ObjectCount, mesh_object **Objects);
+exported void Mesh_Update(mesh *Mesh);
+exported void Mesh_FreeObject(mesh_object Object);
 
 typedef struct game_state	  game_state;
 typedef struct renderer_state renderer_state;
 
-#define RENDER_FUNCS \
-	EXPORT(void, Renderer_Draw, struct platform_state *Platform, struct game_state *Game, struct renderer_state *Renderer, r32 FPS) \
-	EXPORT(void, Renderer_Init, struct platform_state *Platform) \
-	EXPORT(void, Renderer_Resize, v2u32 NewSize, m4x4r32 *OrthographicMatrix, m4x4r32 *PerspectiveMatrix) \
-	EXPORT(void, Renderer_SetUniform_V3r32, struct renderer_state *Renderer, u32 ShaderID, u32 Uniform, v3r32 Value) \
-	EXPORT(void, Renderer_SetUniform_M4x4r32, struct renderer_state *Renderer, u32 ShaderID, u32 Uniform, u32 Count, b08 Transpose, m4x4r32 Value) \
-	//
-
-#define RENDERER_FUNCS \
-	MESH_FUNCS \
-	RENDER_FUNCS
-
-typedef struct renderer_funcs {
-#define EXPORT(R, N, ...) \
-    R (*N)(__VA_ARGS__);
-#define X RENDERER_FUNCS
-#include <x.h>
-} renderer_funcs;
-
-#if defined(_RENDERER_MODULE)
-#define EXPORT(R, N, ...) \
-    internal R N(__VA_ARGS__);
-#define X RENDERER_FUNCS
-#include <x.h>
-#else
-#define EXPORT(R, N, ...) \
-         global R (*N)(__VA_ARGS__);
-#define X RENDERER_FUNCS
-#include <x.h>
-#endif
-#endif
+exported void Renderer_Draw(
+	struct platform_state *Platform,
+	struct game_state	  *Game,
+	struct renderer_state *Renderer,
+	r32					   FPS
+);
+exported void Renderer_Init(struct platform_state *Platform);
+exported void Renderer_Resize(
+	v2u32	 NewSize,
+	m4x4r32 *OrthographicMatrix,
+	m4x4r32 *PerspectiveMatrix
+);
+exported void Renderer_SetUniform_V3r32(
+	struct renderer_state *Renderer,
+	u32					   ShaderID,
+	u32					   Uniform,
+	v3r32				   Value
+);
+exported void Renderer_SetUniform_M4x4r32(
+	struct renderer_state *Renderer,
+	u32					   ShaderID,
+	u32					   Uniform,
+	u32					   Count,
+	b08					   Transpose,
+	m4x4r32				   Value
+);

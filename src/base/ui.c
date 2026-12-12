@@ -7,91 +7,16 @@
 *                                                                             *
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
-#ifdef INCLUDE_HEADER
+#include <base/file.h>
+#include <base/ui.h>
+#include <renderer/renderer.h>
+#include <shared.h>
+#include <util/memory.h>
+#include <util/scalar.h>
+#include <util/string.h>
+#include <util/vector.h>
 
-typedef struct ui_font {
-	assetpack_asset *CharCache[95];
-
-	assetpack Assetpack;
-} ui_font;
-
-typedef struct ui_style {
-	b08		 Enabled;
-	b08		 Visible;
-	v2u32	 Size;
-	v4u32	 Padding;
-	u32		 ZIndex;
-	r32		 FontSize;
-	r32		 TabSize;
-	v4u08	 BackgroundColor;
-	v4u08	 BorderColor;
-	v4u32	 BorderSize;
-	ui_font *Font;
-} ui_style;
-
-#define DEFAULT_STYLE                         \
-   (ui_style){                                \
-      TRUE,                                   \
-      TRUE,                                   \
-      { 0, 0 },                               \
-      { (u32)-1, (u32)-1, (u32)-1, (u32)-1 }, \
-      (u32)-1,                                \
-      R32_NINF,                               \
-      R32_NINF,                               \
-      { (u08)-1, (u08)-1, (u08)-1, 0 },       \
-      { (u08)-1, (u08)-1, (u08)-1, 0 },       \
-      { (u32)-1, (u32)-1, (u32)-1, (u32)-1 }, \
-      NULL                                    \
-   }
-
-typedef struct ui_string {
-	ui_style Style;
-
-	string String;
-	HEAP(u32) Lines;
-
-	u32 PrintableCount;
-	u32 LineCount;
-
-	v2r32 Size;
-	r32	  OffsetX;
-} ui_string;
-
-typedef struct ui_component {
-	struct ui_component *Parent;
-
-	ui_style Style;
-	string	 String;
-
-	mesh_object RenderedString;
-	mesh_object RenderedComponent;
-
-	b08 DirtyString;
-	b08 DirtyComponent;
-} ui_component;
-
-#define DEFAULT_COMPONENT \
-   (ui_component){        \
-      NULL,               \
-      DEFAULT_STYLE,      \
-      EString(),          \
-      {0},                \
-      {0},                \
-      TRUE,               \
-      TRUE                \
-   }
-
-#define UI_FUNCS \
-   EXPORT(ui_string, MakeUIString, heap *Heap, string String, ui_style Style) \
-   EXPORT(mesh_object, MakeUIStringObject, heap *Heap, ui_string UIStr, v2u32 Pos, v2u32 ViewSize) \
-   EXPORT(void, FreeUIString, ui_string String) \
-   EXPORT(ui_style, GetInheritedStyle, ui_component *Component)
-
-#endif
-
-#ifdef INCLUDE_SOURCE
-
-internal assetpack_asset *
+assetpack_asset *
 GetGlyph(ui_font *Font, c32 Codepoint)
 {
 	u32				 I	   = Codepoint - ' ';
@@ -112,7 +37,7 @@ GetGlyph(ui_font *Font, c32 Codepoint)
 	return Asset;
 }
 
-internal ui_style
+ui_style
 GetInheritedStyle(ui_component *Component)
 {
 	if (!Component) return DEFAULT_STYLE;
@@ -156,11 +81,11 @@ GetInheritedStyle(ui_component *Component)
 	return Style;
 }
 
-internal ui_string
+ui_string
 MakeUIString(heap *Heap, string String, ui_style Style)
 {
 	ui_string UIStr;
-	UIStr.Size			 = (v2r32){ 0 };
+	UIStr.Size			 = (v2r32){0};
 	UIStr.OffsetX		 = R32_INF;
 	UIStr.Style			 = Style;
 	UIStr.String		 = String;
@@ -175,10 +100,10 @@ MakeUIString(heap *Heap, string String, ui_style Style)
 	ui_font *Font = Style.Font;
 
 	assetpack_font FontData =
-		FindFirstAssetFromExactTag(Font->Assetpack, TAG_FONT_DESC, &(u32){ 0 })
+		FindFirstAssetFromExactTag(Font->Assetpack, TAG_FONT_DESC, &(u32){0})
 			->Font;
 
-	v2r32 P = { 0, Style.FontSize * (FontData.Ascent - FontData.Descent) };
+	v2r32 P = {0, Style.FontSize * (FontData.Ascent - FontData.Descent)};
 
 	r32 AdvanceY = Style.FontSize
 				 * (FontData.Ascent - FontData.Descent + FontData.LineGap);
@@ -285,7 +210,7 @@ MakeUIString(heap *Heap, string String, ui_style Style)
 	return UIStr;
 }
 
-internal mesh_object
+mesh_object
 MakeUIStringObject(heap *Heap, ui_string UIStr, v2u32 Pos, v2u32 ViewSize)
 {
 	mesh_object Object;
@@ -307,9 +232,9 @@ MakeUIStringObject(heap *Heap, ui_string UIStr, v2u32 Pos, v2u32 ViewSize)
 
 	// TODO: Cache the font data
 	assetpack_font FontData = FindFirstAssetFromExactTag(
-		Style.Font->Assetpack,
-		TAG_FONT_DESC,
-		&(u32){ 0 }
+								  Style.Font->Assetpack,
+								  TAG_FONT_DESC,
+								  &(u32){0}
 	)
 								  ->Font;
 
@@ -318,7 +243,7 @@ MakeUIStringObject(heap *Heap, ui_string UIStr, v2u32 Pos, v2u32 ViewSize)
 
 	u32 *Lines = UIStr.Lines->Data;
 
-	v2r32 P		   = { 0, UIStr.Size.Y - Style.FontSize * FontData.Ascent };
+	v2r32 P		   = {0, UIStr.Size.Y - Style.FontSize * FontData.Ascent};
 	r32	  AdvanceY = Style.FontSize
 				   * (FontData.Ascent - FontData.Descent + FontData.LineGap);
 
@@ -349,19 +274,19 @@ MakeUIStringObject(heap *Heap, ui_string UIStr, v2u32 Pos, v2u32 ViewSize)
 				s16 PYT = ((Q.Y + S.Y) * 2 / UIStr.Size.Y - 1) * 0x7FFF;
 
 				*Vertex++ = (glyph_vertex){
-					{ PXL, PYB },
+					{PXL, PYB},
 					(Style.ZIndex << 24) | Bytes | 0b00
 				};
 				*Vertex++ = (glyph_vertex){
-					{ PXR, PYB },
+					{PXR, PYB},
 					(Style.ZIndex << 24) | Bytes | 0b01
 				};
 				*Vertex++ = (glyph_vertex){
-					{ PXR, PYT },
+					{PXR, PYT},
 					(Style.ZIndex << 24) | Bytes | 0b11
 				};
 				*Vertex++ = (glyph_vertex){
-					{ PXL, PYT },
+					{PXL, PYT},
 					(Style.ZIndex << 24) | Bytes | 0b10
 				};
 
@@ -408,8 +333,6 @@ MakeUIStringObject(heap *Heap, ui_string UIStr, v2u32 Pos, v2u32 ViewSize)
 	return Object;
 }
 
-internal void
+void
 FreeUIString(ui_string String)
 { Heap_Free(String.Lines); }
-
-#endif
