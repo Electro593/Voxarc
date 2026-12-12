@@ -2,7 +2,9 @@ build/
 
 .clangd
 .clang-format
+.vscode
 compile_commands.json
+CMakeLists.txt
 
 DEBUGOutput.txt
 heap_dump.txt

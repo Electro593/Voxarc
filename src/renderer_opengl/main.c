@@ -147,7 +147,7 @@ OpenGL_DebugCallback(
 	vptr				  UserParam
 )
 {
-	if (Severity != OPENGL_DEBUG_SEVERITY_NOTIFICATION) Error(Message);
+	if (Severity != OPENGL_DEBUG_SEVERITY_NOTIFICATION) ERROR(Message);
 }
 #endif
 
@@ -199,7 +199,7 @@ Renderer_LoadProgram(c08 *VertFileName, c08 *FragFileName)
 			NULL,
 			ProgramErrorMessage
 		);
-		Error(ProgramErrorMessage);
+		ERROR(ProgramErrorMessage);
 	}
 
 	if (VertFileName) {
