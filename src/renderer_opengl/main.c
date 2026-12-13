@@ -7,11 +7,10 @@
 *                                                                             *
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
-#include "module.h"
-
 #include <platform/opengl.h>
 #include <platform/platform.h>
 #include <platform/shared.h>
+#include <renderer/module.h>
 #include <renderer/renderer.h>
 #include <shared.h>
 #include <util/file.h>
