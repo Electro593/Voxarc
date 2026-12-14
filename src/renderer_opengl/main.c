@@ -518,7 +518,7 @@ Renderer_Init(platform_state *Platform)
 	heap		   *Heap	 = Renderer->Heap;
 
 	Platform_CreateWindow(
-		"Voxarc",
+		STR("Voxarc"),
 		Platform->WindowSize.X,
 		Platform->WindowSize.Y
 	);

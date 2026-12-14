@@ -7,8 +7,8 @@
 *                                                                             *
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
-#include <base/base.h>
 #include <base/file.h>
+#include <base/world.h>
 #include <platform/platform.h>
 #include <platform/shared.h>
 #include <shared.h>
@@ -185,9 +185,9 @@ File_LoadAssetpack(c08 *FileName, heap *Heap)
 
 	file_handle FileHandle;
 	Platform_OpenFile(&FileHandle, FileName, FILE_READ);
-	u32	 Length		 = Platform_GetFileLength(FileHandle);
-	u08 *FileBase	 = Heap_AllocateA(Heap, Length + 1);
-	u64	 BytesRead	 = Platform_ReadFile(FileHandle, FileBase, Length, 0);
+	u32	 Length	  = Platform_GetFileLength(FileHandle);
+	u08 *FileBase = Heap_AllocateA(Heap, Length + 1);
+	Platform_ReadFile(FileHandle, FileBase, Length, 0);
 	FileBase[Length] = 0;
 	Platform_CloseFile(FileHandle);
 	Assetpack.FileDataHandle = Heap_GetHandleA(FileBase);
@@ -958,7 +958,6 @@ File_CreateAssetpack(c08 *FileName, heap *Heap, r32 FontSize)
 			Asset->Header.Size =
 				(v2u32){BitmapHeader.Width, BitmapHeader.Height};
 
-			u32 HandleIndex = 0;
 			AddToAtlas(
 				&Assetpack,
 				Asset,
@@ -981,7 +980,6 @@ File_CreateAssetpack(c08 *FileName, heap *Heap, r32 FontSize)
 			Asset->Header.Size =
 				(v2u32){BitmapHeader.Width, BitmapHeader.Height};
 
-			u32 HandleIndex = 0;
 			AddToAtlas(
 				&Assetpack,
 				Asset,

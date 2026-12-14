@@ -759,5 +759,3 @@ Update(platform_state *Platform)
 
 	Renderer_Draw(Platform, Game, Renderer, Platform->FPS);
 }
-#endif
-#endif
