@@ -81,21 +81,19 @@ Mesh_Init(mesh *Mesh, heap *Heap, u32 *Program, mesh_flags Flags)
 	Mesh->Vertices						   = Heap_Allocate(Heap, 0);
 	Mesh->VertexCounts					   = Heap_Allocate(Heap, 0);
 	Mesh->VertexOffsets					   = Heap_Allocate(Heap, sizeof(u32));
+	Mesh->Indices						   = Heap_Allocate(Heap, 0);
+	Mesh->IndexCounts					   = Heap_Allocate(Heap, 0);
+	Mesh->IndexOffsets					   = Heap_Allocate(Heap, sizeof(u32));
+	Mesh->Matrices						   = Heap_Allocate(Heap, 0);
+	Mesh->Storage						   = Heap_Allocate(Heap, 0);
+	Mesh->Materials						   = Heap_Allocate(Heap, 0);
 	((u32 *) Mesh->VertexOffsets->Data)[0] = 0;
 
 	if (Flags & MESH_HAS_ELEMENTS) {
 		OpenGL_GenBuffers(1, &Mesh->EBO);
 
-		Mesh->Indices	   = Heap_Allocate(Heap, 0);
-		Mesh->IndexCounts  = Heap_Allocate(Heap, 0);
-		Mesh->IndexOffsets = Heap_Allocate(Heap, sizeof(u32));
 		((u32 *) Mesh->IndexOffsets->Data)[0] = 0;
 	}
-
-	Mesh->Matrices = Heap_Allocate(Heap, 0);
-
-	if ((Flags & MESH_HAS_TEXTURES) && !(Flags & MESH_SHARED_TEXTURE_BUFFER))
-		Mesh->Storage = Heap_Allocate(Heap, 0);
 
 	if (Flags & MESH_HAS_TEXTURES) {
 		OpenGL_ActiveTexture(GL_TEXTURE0 + Mesh->TextureIndex);
@@ -107,10 +105,7 @@ Mesh_Init(mesh *Mesh, heap *Heap, u32 *Program, mesh_flags Flags)
 		}
 	}
 
-	if (FLAG_SET(Flags, MESH_HAS_MATERIALS)) {
-		Mesh->Materials = Heap_Allocate(Heap, 0);
-		OpenGL_GenBuffers(1, &Mesh->MaterialSSBO);
-	}
+	if (Flags & MESH_HAS_MATERIALS) OpenGL_GenBuffers(1, &Mesh->MaterialSSBO);
 
 	Mesh_Bind(Mesh);
 
