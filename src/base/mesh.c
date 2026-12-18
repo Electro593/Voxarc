@@ -78,14 +78,15 @@ Mesh_Init(mesh *Mesh, heap *Heap, u32 *Program, mesh_flags Flags)
 	OpenGL_GenVertexArrays(1, &Mesh->VAO);
 	OpenGL_GenBuffers(2, &Mesh->VBO);  // VBO, MatrixSSBO
 
-	Mesh->Vertices						   = Heap_Allocate(Heap, 0);
-	Mesh->VertexCounts					   = Heap_Allocate(Heap, 0);
-	Mesh->VertexOffsets					   = Heap_Allocate(Heap, sizeof(u32));
-	Mesh->Indices						   = Heap_Allocate(Heap, 0);
-	Mesh->IndexCounts					   = Heap_Allocate(Heap, 0);
-	Mesh->IndexOffsets					   = Heap_Allocate(Heap, sizeof(u32));
-	Mesh->Matrices						   = Heap_Allocate(Heap, 0);
-	Mesh->Storage						   = Heap_Allocate(Heap, 0);
+	Mesh->Vertices		= Heap_Allocate(Heap, 0);
+	Mesh->VertexCounts	= Heap_Allocate(Heap, 0);
+	Mesh->VertexOffsets = Heap_Allocate(Heap, sizeof(u32));
+	Mesh->Indices		= Heap_Allocate(Heap, 0);
+	Mesh->IndexCounts	= Heap_Allocate(Heap, 0);
+	Mesh->IndexOffsets	= Heap_Allocate(Heap, sizeof(u32));
+	Mesh->Matrices		= Heap_Allocate(Heap, 0);
+	if (!(Flags & MESH_SHARED_TEXTURE_BUFFER))
+		Mesh->Storage = Heap_Allocate(Heap, 0);
 	Mesh->Materials						   = Heap_Allocate(Heap, 0);
 	((u32 *) Mesh->VertexOffsets->Data)[0] = 0;
 
@@ -608,7 +609,7 @@ Mesh_Free(mesh *Mesh)
 	Heap_Free(Mesh->VertexCounts);
 	Heap_Free(Mesh->IndexOffsets);
 	Heap_Free(Mesh->IndexCounts);
-	Heap_Free(Mesh->Storage);
+	if (!(Mesh->Flags & MESH_SHARED_TEXTURE_BUFFER)) Heap_Free(Mesh->Storage);
 	Heap_Free(Mesh->Indices);
 	Heap_Free(Mesh->Vertices);
 }
