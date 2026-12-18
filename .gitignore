@@ -8,3 +8,4 @@ CMakeLists.txt
 
 DEBUGOutput.txt
 heap_dump.txt
+output.log

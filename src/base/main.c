@@ -41,11 +41,11 @@ renderer_state _R;
 
 #define TICKS_PER_DAY 480
 
-void
+exported void
 Load(unused platform_state *Platform, platform_module *Module)
 { Module->Data = &_G; }
 
-void
+exported void
 Init(platform_state *Platform)
 {
 	game_state *Game = &_G;
