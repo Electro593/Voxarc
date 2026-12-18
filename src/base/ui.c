@@ -7,9 +7,11 @@
 *                                                                             *
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
-#include <base/file.h>
-#include <base/ui.h>
-#include <renderer/renderer.h>
+#include "ui.h"
+
+#include "file.h"
+#include "mesh.h"
+
 #include <shared.h>
 #include <util/memory.h>
 #include <util/scalar.h>
@@ -63,9 +65,9 @@ GetInheritedStyle(ui_component *Component)
 			Style.FontSize = CStyle.FontSize;
 		if (Style.TabSize == DEFAULT_STYLE.TabSize)
 			Style.TabSize = CStyle.TabSize;
-		if (V4u08_IsEqual(Style.BackgroundColor, DEFAULT_STYLE.BackgroundColor))
+		if (V4u08_Eq(Style.BackgroundColor, DEFAULT_STYLE.BackgroundColor))
 			Style.BackgroundColor = CStyle.BackgroundColor;
-		if (V4u08_IsEqual(Style.BorderColor, DEFAULT_STYLE.BorderColor))
+		if (V4u08_Eq(Style.BorderColor, DEFAULT_STYLE.BorderColor))
 			Style.BorderColor = CStyle.BorderColor;
 		if (Style.BorderSize.X == DEFAULT_STYLE.BorderSize.X)
 			Style.BorderSize.X = CStyle.BorderSize.X;
@@ -103,7 +105,7 @@ MakeUIString(heap *Heap, string String, ui_style Style)
 		FindFirstAssetFromExactTag(Font->Assetpack, TAG_FONT_DESC, &(u32){0})
 			->Font;
 
-	v2r32 P = {0, Style.FontSize * (FontData.Ascent - FontData.Descent)};
+	v2r32 P = V2r32(0, Style.FontSize * (FontData.Ascent - FontData.Descent));
 
 	r32 AdvanceY = Style.FontSize
 				 * (FontData.Ascent - FontData.Descent + FontData.LineGap);
@@ -243,7 +245,7 @@ MakeUIStringObject(heap *Heap, ui_string UIStr, v2u32 Pos, v2u32 ViewSize)
 
 	u32 *Lines = UIStr.Lines->Data;
 
-	v2r32 P		   = {0, UIStr.Size.Y - Style.FontSize * FontData.Ascent};
+	v2r32 P		   = V2r32(0, UIStr.Size.Y - Style.FontSize * FontData.Ascent);
 	r32	  AdvanceY = Style.FontSize
 				   * (FontData.Ascent - FontData.Descent + FontData.LineGap);
 
@@ -274,19 +276,19 @@ MakeUIStringObject(heap *Heap, ui_string UIStr, v2u32 Pos, v2u32 ViewSize)
 				s16 PYT = ((Q.Y + S.Y) * 2 / UIStr.Size.Y - 1) * 0x7FFF;
 
 				*Vertex++ = (glyph_vertex){
-					{PXL, PYB},
+					V2s16(PXL, PYB),
 					(Style.ZIndex << 24) | Bytes | 0b00
 				};
 				*Vertex++ = (glyph_vertex){
-					{PXR, PYB},
+					V2s16(PXR, PYB),
 					(Style.ZIndex << 24) | Bytes | 0b01
 				};
 				*Vertex++ = (glyph_vertex){
-					{PXR, PYT},
+					V2s16(PXR, PYT),
 					(Style.ZIndex << 24) | Bytes | 0b11
 				};
 				*Vertex++ = (glyph_vertex){
-					{PXL, PYT},
+					V2s16(PXL, PYT),
 					(Style.ZIndex << 24) | Bytes | 0b10
 				};
 

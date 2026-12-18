@@ -9,9 +9,11 @@
 
 #pragma once
 
-#include <renderer/renderer.h>
+#include "mesh.h"
+
 #include <shared.h>
 #include <util/memory.h>
+#include <util/scalar.h>
 #include <util/vector.h>
 #define BLOCK_TEXTURE_PREFIX "assets/blocks/"
 
@@ -52,3 +54,26 @@ typedef struct region {
 
 extern v3u32 ChunkDims;
 extern v3u32 RegionDims;
+
+b08 GetChunk(region *Region, v3s32 Pos, u32 *ChunkIndexOut);
+chunk *AddChunkToRegion(region *Region, v3s32 ChunkPos);
+void MakeChunk(
+	heap   *Heap,
+	region *Region,
+	mesh   *Mesh,
+	v3s32	ChunkPos,
+	u32	   *TextureBytes
+);
+b08 CollidesWithBlock(
+	chunk Chunk,
+	v3u32 BlockPos,
+	v3r32 PosInChunk,
+	v3r32 PlayerSize
+);
+void MakeNonVoxelChunk(
+	heap   *Heap,
+	random *Random,
+	region *Region,
+	mesh   *Mesh,
+	v3s32	ChunkPos
+);

@@ -9,7 +9,9 @@
 
 #pragma once
 
-#include <base/world.h>
+#include "renderer.h"
+#include "world.h"
+
 #include <platform/shared.h>
 #include <shared.h>
 #include <util/memory.h>
@@ -46,6 +48,8 @@ typedef struct game_state {
 
 	vptr MemoryBase;
 	u64	 MemorySize;
+
 } game_state;
 
-extern game_state _G;
+extern game_state	  _G;
+extern renderer_state _R;

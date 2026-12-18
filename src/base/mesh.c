@@ -7,8 +7,9 @@
 *                                                                             *
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
+#include "mesh.h"
+
 #include <platform/opengl.h>
-#include <renderer/renderer.h>
 #include <shared.h>
 #include <util/memory.h>
 #include <util/scalar.h>
@@ -20,7 +21,7 @@ Mesh_EncodePosition(v3r32 P)
 	P		= V3r32_Clamp(P, -1, 1);
 	P		= V3r32_MulS(P, S16_MAX);
 	v3s32 I = V3r32_ToV3s32(P);
-	v4s16 E = {I.X, I.Y, I.Z, S16_MAX};
+	v4s16 E = V4s16(I.X, I.Y, I.Z, S16_MAX);
 	return E;
 }
 

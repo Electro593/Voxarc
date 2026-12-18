@@ -191,8 +191,17 @@ typedef struct assetpack_gen {
 } assetpack_gen;
 #pragma pack(pop)
 
-exported assetpack_asset *FindFirstAssetFromExactTag(
+s08 CompareAssetpackTagString(vptr A, vptr B, vptr Param);
+
+assetpack_registry *
+FindTagRegistry(assetpack Assetpack, assetpack_tag_id TagID);
+assetpack_tag *
+FindTagEntry(assetpack Assetpack, assetpack_tag_id TagID, vptr TagValue);
+assetpack_asset *FindFirstAssetFromExactTag(
 	assetpack		 Assetpack,
 	assetpack_tag_id TagID,
 	vptr			 TagValue
 );
+
+assetpack File_LoadAssetpack(c08 *FileName, heap *Heap);
+void File_CreateAssetpack(c08 *FileName, heap *Heap, r32 FontSize);

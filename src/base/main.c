@@ -7,19 +7,22 @@
 *                                                                             *
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
+#include "file.h"
+#include "mesh.h"
 #include "module.h"
+#include "renderer.h"
+#include "world.h"
 
-#include <base/world.h>
 #include <platform/platform.h>
 #include <platform/shared.h>
-#include <renderer/renderer.h>
 #include <shared.h>
+#include <util/intrin.h>
 #include <util/memory.h>
 #include <util/scalar.h>
-#include <util/string.h>
 #include <util/vector.h>
 
-game_state _G;
+game_state	   _G;
+renderer_state _R;
 
 /* TODO: Unavoidable error sources that might need handling:
  - Computer state
@@ -38,16 +41,9 @@ game_state _G;
 
 #define TICKS_PER_DAY 480
 
-static platform_module *RendererModule;
-static renderer_state  *Renderer;
-
 void
-Load(platform_state *Platform, platform_module *Module)
-{
-	Module->Data = &_G;
-	Platform_LoadModule(STR("util"));
-	RendererModule = Platform_LoadModule(STR("renderer_opengl"));
-}
+Load(unused platform_state *Platform, platform_module *Module)
+{ Module->Data = &_G; }
 
 void
 Init(platform_state *Platform)
@@ -69,46 +65,41 @@ Init(platform_state *Platform)
 	// random Random = Rand_Init(Intrin_ReadTimeStampCounter());
 
 	if (0) File_CreateAssetpack("assets/0.pack", RendererHeap, 64.0f);
-	Renderer->Assetpack = File_LoadAssetpack("assets/0.pack", RendererHeap);
+	_R.Assetpack = File_LoadAssetpack("assets/0.pack", RendererHeap);
 
 	Game->Flying	   = TRUE;
-	Game->Dir		   = (v3r32){0, 0, 0};
-	Game->Pos		   = (v3r32){0, 0, 0};
+	Game->Dir		   = V3r32(0, 0, 0);
+	Game->Pos		   = V3r32(0, 0, 0);
 	Game->TimeOfDay	   = TICKS_PER_DAY / 4;
-	Game->Velocity	   = (v3r32){0, 0, 0};
-	Game->Acceleration = (v3r32){0, 0, 0};
+	Game->Velocity	   = V3r32(0, 0, 0);
+	Game->Acceleration = V3r32(0, 0, 0);
 	Game->LastTime	   = Platform_GetTimestamp();
-	Renderer->Heap	   = RendererHeap;
+	_R.Heap			   = RendererHeap;
 	Renderer_Init(Platform);
 
 	Renderer_SetUniform_V3r32(
-		Renderer,
 		ShaderID_PNM3,
-		Renderer->Shaders[ShaderID_PNM3].Mesh.CameraPos,
+		_R.Shaders[ShaderID_PNM3].Mesh.CameraPos,
 		Game->Pos
 	);
 	Renderer_SetUniform_V3r32(
-		Renderer,
 		ShaderID_PNM3,
-		Renderer->Shaders[ShaderID_PNM3].Mesh.LightPos,
-		(v3r32){
+		_R.Shaders[ShaderID_PNM3].Mesh.LightPos,
+		V3r32(
 			-10000
 				* R32_cos((r32) Game->TimeOfDay / TICKS_PER_DAY * 2 * R32_PI),
 			10000 * R32_sin((r32) Game->TimeOfDay / TICKS_PER_DAY * 2 * R32_PI),
-			0,
-		}
+			0
+		)
 	);
 
 	Stack_Push();
 
 	u32 *TextureBytes = Stack_Allocate(sizeof(u32) * BLOCK_Count);
 	for (u32 I = 1; I < BLOCK_Count; I++) {
-		assetpack_asset *Asset = FindFirstAssetFromExactTag(
-			Renderer->Assetpack,
-			TAG_BLOCK_TEXTURE,
-			&I
-		);
-		TextureBytes[I] = (u64) Asset - (u64) Renderer->Assetpack.Assets;
+		assetpack_asset *Asset =
+			FindFirstAssetFromExactTag(_R.Assetpack, TAG_BLOCK_TEXTURE, &I);
+		TextureBytes[I] = (u64) Asset - (u64) _R.Assetpack.Assets;
 	}
 
 	// World
@@ -129,22 +120,21 @@ Init(platform_state *Platform)
 			Game->WorldHeap,
 			&Random,
 			&Game->Region,
-			&Renderer->Shaders[ShaderID_PNM3].Mesh,
-			(v3s32){0, 0, 0},
+			&_R.Shaders[ShaderID_PNM3].Mesh,
+			V3s32(0, 0, 0)
+		);
+		MakeChunk(
+			Game->WorldHeap,
+			&Game->Region,
+			&_R.Shaders[ShaderID_PT3].Mesh,
+			V3s32(0, 0, 1),
 			TextureBytes
 		);
 		MakeChunk(
 			Game->WorldHeap,
 			&Game->Region,
-			&Renderer->Shaders[ShaderID_PT3].Mesh,
-			(v3s32){0, 0, 1},
-			TextureBytes
-		);
-		MakeChunk(
-			Game->WorldHeap,
-			&Game->Region,
-			&Renderer->Shaders[ShaderID_PT3].Mesh,
-			(v3s32){1, 0, 0},
+			&_R.Shaders[ShaderID_PT3].Mesh,
+			V3s32(1, 0, 0),
 			TextureBytes
 		);
 
@@ -162,51 +152,47 @@ Init(platform_state *Platform)
 		for (u32 I = 0; I < ChunkCount; I++)
 			if (Chunks[I].Blocks) PTObjects[PTCount++] = &Chunks[I].Object;
 			else PNM3Objects[PNM3Count++] = &Chunks[I].Object;
+		Mesh_AddObjects(&_R.Shaders[ShaderID_PT3].Mesh, PTCount, PTObjects);
 		Mesh_AddObjects(
-			&Renderer->Shaders[ShaderID_PT3].Mesh,
-			PTCount,
-			PTObjects
-		);
-		Mesh_AddObjects(
-			&Renderer->Shaders[ShaderID_PNM3].Mesh,
+			&_R.Shaders[ShaderID_PNM3].Mesh,
 			PNM3Count,
 			PNM3Objects
 		);
 		for (u32 I = 0; I < ChunkCount; I++) Mesh_FreeObject(Chunks[I].Object);
-		Mesh_Update(&Renderer->Shaders[ShaderID_PT3].Mesh);
-		Mesh_Update(&Renderer->Shaders[ShaderID_PNM3].Mesh);
+		Mesh_Update(&_R.Shaders[ShaderID_PT3].Mesh);
+		Mesh_Update(&_R.Shaders[ShaderID_PNM3].Mesh);
 	}
 
 	// Block highlight
 	Game->AimBlockObjectIndex =
-		Mesh_ReserveObject(&Renderer->Shaders[ShaderID_P3].Mesh, 24, 0);
+		Mesh_ReserveObject(&_R.Shaders[ShaderID_P3].Mesh, 24, 0);
 
 	// Crosshair
 	{
 		mesh_object Object;
 		Object.Vertices = Heap_Allocate(RendererHeap, 8 * sizeof(pc_vertex));
 		Object.Indices	= Heap_Allocate(RendererHeap, 12 * sizeof(u32));
-		v4u08 C			= {191, 191, 191, 255};
+		v4u08 C			= V4u08(191, 191, 191, 255);
 		u32	  Indices[] = {0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7};
 		Mem_Cpy(Object.Indices->Data, Indices, sizeof(Indices));
 		pc_vertex *Vertex = Object.Vertices->Data;
 		r32		   Width  = 0.15;
-		*Vertex++ = (pc_vertex){Mesh_EncodePosition((v3r32){-1, -Width, 0}), C};
-		*Vertex++ = (pc_vertex){Mesh_EncodePosition((v3r32){1, -Width, 0}), C};
-		*Vertex++ = (pc_vertex){Mesh_EncodePosition((v3r32){1, Width, 0}), C};
-		*Vertex++ = (pc_vertex){Mesh_EncodePosition((v3r32){-1, Width, 0}), C};
-		*Vertex++ = (pc_vertex){Mesh_EncodePosition((v3r32){-Width, -1, 0}), C};
-		*Vertex++ = (pc_vertex){Mesh_EncodePosition((v3r32){Width, -1, 0}), C};
-		*Vertex++ = (pc_vertex){Mesh_EncodePosition((v3r32){Width, 1, 0}), C};
-		*Vertex++ = (pc_vertex){Mesh_EncodePosition((v3r32){-Width, 1, 0}), C};
+		*Vertex++ = (pc_vertex){Mesh_EncodePosition(V3r32(-1, -Width, 0)), C};
+		*Vertex++ = (pc_vertex){Mesh_EncodePosition(V3r32(1, -Width, 0)), C};
+		*Vertex++ = (pc_vertex){Mesh_EncodePosition(V3r32(1, Width, 0)), C};
+		*Vertex++ = (pc_vertex){Mesh_EncodePosition(V3r32(-1, Width, 0)), C};
+		*Vertex++ = (pc_vertex){Mesh_EncodePosition(V3r32(-Width, -1, 0)), C};
+		*Vertex++ = (pc_vertex){Mesh_EncodePosition(V3r32(Width, -1, 0)), C};
+		*Vertex++ = (pc_vertex){Mesh_EncodePosition(V3r32(Width, 1, 0)), C};
+		*Vertex++ = (pc_vertex){Mesh_EncodePosition(V3r32(-Width, 1, 0)), C};
 		r32 Scale = 0.02;
 		Object.TranslationMatrix = M4x4r32_I;
 		Object.ScalingMatrix	 = M4x4r32_Scaling(Scale, Scale, 1);
 		Object.RotationMatrix	 = M4x4r32_I;
 		mesh_object *Objects[]	 = {&Object};
-		Mesh_AddObjects(&Renderer->Shaders[ShaderID_PC2].Mesh, 1, Objects);
+		Mesh_AddObjects(&_R.Shaders[ShaderID_PC2].Mesh, 1, Objects);
 		Game->CrosshairObjectIndex = Object.Index;
-		Mesh_Update(&Renderer->Shaders[ShaderID_PC2].Mesh);
+		Mesh_Update(&_R.Shaders[ShaderID_PC2].Mesh);
 		Mesh_FreeObject(Object);
 	}
 
@@ -219,7 +205,7 @@ Init(platform_state *Platform)
 	Stack_Pop();
 }
 
-external void
+exported void
 Update(platform_state *Platform)
 {
 	game_state *Game = &_G;
@@ -231,20 +217,19 @@ Update(platform_state *Platform)
 	if (Platform->Updates & WINDOW_RESIZED) {
 		Renderer_Resize(
 			Platform->WindowSize,
-			&Renderer->OrthographicMatrix,
-			&Renderer->PerspectiveMatrix
+			&_R.OrthographicMatrix,
+			&_R.PerspectiveMatrix
 		);
 
 		Renderer_SetUniform_M4x4r32(
-			Renderer,
 			ShaderID_PC2,
-			Renderer->Shaders[ShaderID_PC2].Mesh.VPMatrix,
+			_R.Shaders[ShaderID_PC2].Mesh.VPMatrix,
 			1,
 			FALSE,
-			Renderer->OrthographicMatrix
+			_R.OrthographicMatrix
 		);
 
-		Renderer->WindowSize = Platform->WindowSize;
+		_R.WindowSize = Platform->WindowSize;
 	}
 	if (Platform->Updates & CURSOR_DISABLED) {
 		Game->PrevCursorPos	 = Platform->CursorPos;
@@ -258,10 +243,9 @@ Update(platform_state *Platform)
 	if (Platform->CursorIsDisabled) {
 		Game->TimeOfDay = (Game->TimeOfDay + 1) % TICKS_PER_DAY;
 		Renderer_SetUniform_V3r32(
-			Renderer,
 			ShaderID_PNM3,
-			Renderer->Shaders[ShaderID_PNM3].Mesh.LightPos,
-			(v3r32){
+			_R.Shaders[ShaderID_PNM3].Mesh.LightPos,
+			V3r32(
 				-10000
 					* R32_cos(
 						(r32) Game->TimeOfDay / TICKS_PER_DAY * 2 * R32_PI
@@ -270,8 +254,8 @@ Update(platform_state *Platform)
 					* R32_sin(
 						(r32) Game->TimeOfDay / TICKS_PER_DAY * 2 * R32_PI
 					),
-				0,
-			}
+				0
+			)
 		);
 
 		if (Platform->Keys[ScanCode_1] == PRESSED) {
@@ -308,7 +292,7 @@ Update(platform_state *Platform)
 
 			if (MoveHoriz || MoveY != 0) {
 				r32	  Step	 = 0.1;
-				v3r32 ToMove = {MoveXZ.X, MoveY, MoveXZ.Y};
+				v3r32 ToMove = V3r32(MoveXZ.X, MoveY, MoveXZ.Y);
 				ToMove		 = V3r32_MulS(ToMove, Step);
 
 				Game->Pos.X += ToMove.X * R32_cos(Game->Dir.Y)
@@ -363,11 +347,11 @@ Update(platform_state *Platform)
 			Force = V3r32_Add(Force, V3r32_MulS(Game->Velocity, AirFriction));
 			Force = V3r32_Add(
 				Force,
-				(v3r32){
+				V3r32(
 					Game->Velocity.X * GroundFriction,
 					Game->Velocity.Y,
-					Game->Velocity.Z * GroundFriction,
-				}
+					Game->Velocity.Z * GroundFriction
+				)
 			);
 
 			Game->Acceleration = V3r32_DivS(Force, Game->Mass);
@@ -376,24 +360,30 @@ Update(platform_state *Platform)
 				V3r32_MulS(Game->Acceleration, DeltaTime)
 			);
 
-			if (!V3r32_IsEqual(Game->Velocity, (v3r32){0})) {
+			if (!V3r32_Eq(Game->Velocity, (v3r32){0})) {
 				Game->Pos =
 					V3r32_Add(Game->Pos, V3r32_MulS(Game->Velocity, DeltaTime));
 				Moved = TRUE;
 
 				Game->TouchingGround = FALSE;
 				chunk *Chunks		 = Game->Region.Chunks->Data;
-				v3r32  PlayerSize	 = {.6, 1.8, .6};
-				v3s32  ChunkPos		 = {
+				v3r32  PlayerSize	 = V3r32(.6, 1.8, .6);
+				v3s32  ChunkPos		 = V3s32(
 					R32_Floor(Game->Pos.X / ChunkDims.X + 0.5f),
 					R32_Floor(Game->Pos.Y / ChunkDims.Y + 0.5f),
-					R32_Floor(Game->Pos.Z / ChunkDims.Z + 0.5f),
-				};
-				v3r32 PosInChunk = {
-					Game->Pos.X - ChunkPos.X * ChunkDims.X + ChunkDims.X / 2,
-					Game->Pos.Y - ChunkPos.Y * ChunkDims.Y + ChunkDims.Y / 2,
-					Game->Pos.Z - ChunkPos.Z * ChunkDims.Z + ChunkDims.Z / 2
-				};
+					R32_Floor(Game->Pos.Z / ChunkDims.Z + 0.5f)
+				);
+				v3r32 PosInChunk = V3r32(
+					Game->Pos.X
+						- ChunkPos.X * ChunkDims.X
+						+ (u32) (ChunkDims.X / 2),
+					Game->Pos.Y
+						- ChunkPos.Y * ChunkDims.Y
+						+ (u32) (ChunkDims.Y / 2),
+					Game->Pos.Z
+						- ChunkPos.Z * ChunkDims.Z
+						+ (u32) (ChunkDims.Z / 2)
+				);
 				u32 ChunkIndex;
 				if (GetChunk(&Game->Region, ChunkPos, &ChunkIndex)) {
 					chunk Chunk = Chunks[ChunkIndex];
@@ -412,7 +402,7 @@ Update(platform_state *Platform)
 						{
 							b08 R = CollidesWithBlock(
 								Chunk,
-								(v3u32){X, (u32) (PosInChunk.Y - 0.01f), Z},
+								V3u32(X, (u32) (PosInChunk.Y - 0.01f), Z),
 								PosInChunk,
 								PlayerSize
 							);
@@ -424,7 +414,7 @@ Update(platform_state *Platform)
 						if (PosInChunk.Y > (s32) PosInChunk.Y)
 							Game->Pos.Y = (r32) ((s32) PosInChunk.Y + 1)
 										+ Chunk.Pos.Y * ChunkDims.Y
-										- ChunkDims.Y / 2;
+										- (u32) (ChunkDims.Y / 2);
 
 						Game->Velocity.Y = 0;
 					}
@@ -435,16 +425,15 @@ Update(platform_state *Platform)
 
 	if (Moved) {
 		Renderer_SetUniform_V3r32(
-			Renderer,
 			ShaderID_PNM3,
-			Renderer->Shaders[ShaderID_PNM3].Mesh.CameraPos,
-			(v3r32){Game->Pos.X, Game->Pos.Y, Game->Pos.Z}
+			_R.Shaders[ShaderID_PNM3].Mesh.CameraPos,
+			V3r32(Game->Pos.X, Game->Pos.Y, Game->Pos.Z)
 		);
 	}
 
 	if ((Platform->Updates & WINDOW_RESIZED)
 		|| Moved
-		|| !V3r32_IsEqual(DirDelta, (v3r32){0}))
+		|| !V3r32_Eq(DirDelta, (v3r32){0}))
 	{
 		r32 Pitch	 = Game->Dir.X;
 		r32 Yaw		 = Game->Dir.Y;
@@ -453,29 +442,26 @@ Update(platform_state *Platform)
 		r32 CosPitch = R32_cos(Pitch);
 		r32 SinPitch = R32_sin(Pitch);
 
-		v3r32 Right = {CosYaw, 0, SinYaw};
-		v3r32 Up	= {SinYaw * SinPitch, CosPitch, -CosYaw * SinPitch};
-		v3r32 Front = {-SinYaw * CosPitch, SinPitch, CosYaw * CosPitch};
-		v3r32 Pos	= {-Game->Pos.X, -(Game->Pos.Y + EyeHeight), -Game->Pos.Z};
+		v3r32 Right = V3r32(CosYaw, 0, SinYaw);
+		v3r32 Up	= V3r32(SinYaw * SinPitch, CosPitch, -CosYaw * SinPitch);
+		v3r32 Front = V3r32(-SinYaw * CosPitch, SinPitch, CosYaw * CosPitch);
+		v3r32 Pos =
+			V3r32(-Game->Pos.X, -(Game->Pos.Y + EyeHeight), -Game->Pos.Z);
 
-		// clang-format off
-		Renderer->ViewMatrix = (m4x4r32){
-			Right.X, Right.Y, Right.Z, V3r32_Dot(Right, Pos),
-			   Up.X,	Up.Y,	 Up.Z, V3r32_Dot(Up,    Pos),
-			Front.X, Front.Y, Front.Z, V3r32_Dot(Front, Pos),
-			      0,	   0,		0, 					   1
-		};
-		// clang-format on
+		_R.ViewMatrix = (m4x4r32){{
+			{{Right.X, Right.Y, Right.Z, V3r32_Dot(Right, Pos)}},
+			{{Up.X, Up.Y, Up.Z, V3r32_Dot(Up, Pos)}},
+			{{Front.X, Front.Y, Front.Z, V3r32_Dot(Front, Pos)}},
+			{{0, 0, 0, 1}},
+		}};
 
-		m4x4r32 VPMatrix =
-			M4x4r32_Mul(Renderer->PerspectiveMatrix, Renderer->ViewMatrix);
+		m4x4r32 VPMatrix = M4x4r32_Mul(_R.PerspectiveMatrix, _R.ViewMatrix);
 
 		for (u32 I = 0; I < Shader_Count; I++) {
-			if (Renderer->Shaders[I].Mesh.Flags & MESH_HAS_PERSPECTIVE) {
+			if (_R.Shaders[I].Mesh.Flags & MESH_HAS_PERSPECTIVE) {
 				Renderer_SetUniform_M4x4r32(
-					Renderer,
 					I,
-					Renderer->Shaders[I].Mesh.VPMatrix,
+					_R.Shaders[I].Mesh.VPMatrix,
 					1,
 					FALSE,
 					VPMatrix
@@ -489,31 +475,28 @@ Update(platform_state *Platform)
 	if (Platform->CursorIsDisabled) {
 		r32 AimRange = 5;
 
-		m4x4r32 ViewRotation = Renderer->ViewMatrix;
+		m4x4r32 ViewRotation = _R.ViewMatrix;
 		ViewRotation.V[0].W	 = 0;
 		ViewRotation.V[1].W	 = 0;
 		ViewRotation.V[2].W	 = 0;
-		ViewRotation.V[3]	 = (v4r32){0, 0, 0, 1};
+		ViewRotation.V[3]	 = V4r32(0, 0, 0, 1);
 		ViewRotation		 = M4x4r32_Transpose(ViewRotation);
 
-		v4r32 AimDir4 = M4x4r32_MulMV(ViewRotation, (v4r32){0, 0, 1, 1});
-		v3r32 AimDir  = {AimDir4.X, AimDir4.Y, AimDir4.Z};
+		v4r32 AimDir4 = M4x4r32_MulMV(ViewRotation, V4r32(0, 0, 1, 1));
+		v3r32 AimDir  = V3r32(AimDir4.X, AimDir4.Y, AimDir4.Z);
 
-		v3s32 ChunkPos = {
+		v3s32 ChunkPos = V3s32(
 			(s32) ((Game->Pos.X + ChunkDims.X * 1.5f) / ChunkDims.X) - 1,
 			(s32) ((Game->Pos.Y + ChunkDims.Y * 1.5f) / ChunkDims.Y) - 1,
 			(s32) ((Game->Pos.Z + ChunkDims.Z * 1.5f) / ChunkDims.Z) - 1
-		};
-		v3r32 PosInChunk = {
+		);
+		v3r32 PosInChunk = V3r32(
 			Game->Pos.X + ChunkDims.X / 2.0f - ChunkPos.X * ChunkDims.X,
 			Game->Pos.Y + ChunkDims.Y / 2.0f - ChunkPos.Y * ChunkDims.Y,
 			Game->Pos.Z + ChunkDims.Z / 2.0f - ChunkPos.Z * ChunkDims.Z
-		};
-		v3r32 AimBase = {
-			PosInChunk.X,
-			PosInChunk.Y + EyeHeight,
-			PosInChunk.Z,
-		};
+		);
+		v3r32 AimBase =
+			V3r32(PosInChunk.X, PosInChunk.Y + EyeHeight, PosInChunk.Z);
 
 		Game->AimBlockValid = FALSE;
 
@@ -541,7 +524,7 @@ Update(platform_state *Platform)
 				Blocks[INDEX_3D(X, Y, Z, ChunkDims.X, ChunkDims.Y)];
 
 			if (BlockType != BLOCK_NONE) {
-				Game->AimBlock		= (v3s32){X, Y, Z};
+				Game->AimBlock		= V3s32(X, Y, Z);
 				Game->AimBlockValid = TRUE;
 				break;
 			}
@@ -551,9 +534,9 @@ Update(platform_state *Platform)
 
 			if (AimDir.X < 0)
 				Successes[0] = RayRectIntersectionA(
-					(v3r32){X, Y, Z},
-					(v3r32){X, Y + 1, Z + 1},
-					(v3r32){-1, 0, 0},
+					V3r32(X, Y, Z),
+					V3r32(X, Y + 1, Z + 1),
+					V3r32(-1, 0, 0),
 					AimBase,
 					AimDir,
 					Ts + 0,
@@ -561,9 +544,9 @@ Update(platform_state *Platform)
 				);
 			else
 				Successes[0] = RayRectIntersectionA(
-					(v3r32){X + 1, Y, Z},
-					(v3r32){X + 1, Y + 1, Z + 1},
-					(v3r32){1, 0, 0},
+					V3r32(X + 1, Y, Z),
+					V3r32(X + 1, Y + 1, Z + 1),
+					V3r32(1, 0, 0),
 					AimBase,
 					AimDir,
 					Ts + 0,
@@ -572,9 +555,9 @@ Update(platform_state *Platform)
 
 			if (AimDir.Y < 0)
 				Successes[1] = RayRectIntersectionA(
-					(v3r32){X, Y, Z},
-					(v3r32){X + 1, Y, Z + 1},
-					(v3r32){0, -1, 0},
+					V3r32(X, Y, Z),
+					V3r32(X + 1, Y, Z + 1),
+					V3r32(0, -1, 0),
 					AimBase,
 					AimDir,
 					Ts + 1,
@@ -582,9 +565,9 @@ Update(platform_state *Platform)
 				);
 			else
 				Successes[1] = RayRectIntersectionA(
-					(v3r32){X, Y + 1, Z},
-					(v3r32){X + 1, Y + 1, Z + 1},
-					(v3r32){0, 1, 0},
+					V3r32(X, Y + 1, Z),
+					V3r32(X + 1, Y + 1, Z + 1),
+					V3r32(0, 1, 0),
 					AimBase,
 					AimDir,
 					Ts + 1,
@@ -593,9 +576,9 @@ Update(platform_state *Platform)
 
 			if (AimDir.Z < 0)
 				Successes[2] = RayRectIntersectionA(
-					(v3r32){X, Y, Z},
-					(v3r32){X + 1, Y + 1, Z},
-					(v3r32){0, 0, -1},
+					V3r32(X, Y, Z),
+					V3r32(X + 1, Y + 1, Z),
+					V3r32(0, 0, -1),
 					AimBase,
 					AimDir,
 					Ts + 2,
@@ -603,9 +586,9 @@ Update(platform_state *Platform)
 				);
 			else
 				Successes[2] = RayRectIntersectionA(
-					(v3r32){X, Y, Z + 1},
-					(v3r32){X + 1, Y + 1, Z + 1},
-					(v3r32){0, 0, 1},
+					V3r32(X, Y, Z + 1),
+					V3r32(X + 1, Y + 1, Z + 1),
+					V3r32(0, 0, 1),
 					AimBase,
 					AimDir,
 					Ts + 2,
@@ -631,9 +614,9 @@ Update(platform_state *Platform)
 			else Z++;
 
 			v3s32 SignedDims = V3u32_ToV3s32(ChunkDims);
-			v3s32 Offset	 = V3s32_Add((v3s32){X, Y, Z}, SignedDims);
+			v3s32 Offset	 = V3s32_Add(V3s32(X, Y, Z), SignedDims);
 			v3s32 Dir		 = V3s32_SubS(V3s32_Div(Offset, SignedDims), 1);
-			if (!V3s32_IsEqual(Dir, (v3s32){0})) {
+			if (!V3s32_Eq(Dir, (v3s32){0})) {
 				ChunkPos	   = V3s32_Add(ChunkPos, Dir);
 				UpdateChunkPos = TRUE;
 
@@ -651,88 +634,63 @@ Update(platform_state *Platform)
 
 		if (Game->AimBlockValid) {
 			p_vertex *Vertex = Mesh_GetVertices(
-				&Renderer->Shaders[ShaderID_P3].Mesh,
+				&_R.Shaders[ShaderID_P3].Mesh,
 				Game->AimBlockObjectIndex
 			);
 
 			v3s32 B = Game->AimBlock;
-			v3r32 P = {(B.X - 8), B.Y - 8, (B.Z - 8)};
 			r32	  S = 2;
 
-			*Vertex++ = (p_vertex){
-				Mesh_EncodePosition((v3r32){-1 + 0, -1 + 0, -1 + 0})
-			};
-			*Vertex++ = (p_vertex){
-				Mesh_EncodePosition((v3r32){-1 + 0, -1 + S, -1 + 0})
-			};
-			*Vertex++ = (p_vertex){
-				Mesh_EncodePosition((v3r32){-1 + S, -1 + 0, -1 + 0})
-			};
-			*Vertex++ = (p_vertex){
-				Mesh_EncodePosition((v3r32){-1 + S, -1 + S, -1 + 0})
-			};
-			*Vertex++ = (p_vertex){
-				Mesh_EncodePosition((v3r32){-1 + 0, -1 + 0, -1 + S})
-			};
-			*Vertex++ = (p_vertex){
-				Mesh_EncodePosition((v3r32){-1 + 0, -1 + S, -1 + S})
-			};
-			*Vertex++ = (p_vertex){
-				Mesh_EncodePosition((v3r32){-1 + S, -1 + 0, -1 + S})
-			};
-			*Vertex++ = (p_vertex){
-				Mesh_EncodePosition((v3r32){-1 + S, -1 + S, -1 + S})
-			};
+			*Vertex++ =
+				(p_vertex){Mesh_EncodePosition(V3r32(-1 + 0, -1 + 0, -1 + 0))};
+			*Vertex++ =
+				(p_vertex){Mesh_EncodePosition(V3r32(-1 + 0, -1 + S, -1 + 0))};
+			*Vertex++ =
+				(p_vertex){Mesh_EncodePosition(V3r32(-1 + S, -1 + 0, -1 + 0))};
+			*Vertex++ =
+				(p_vertex){Mesh_EncodePosition(V3r32(-1 + S, -1 + S, -1 + 0))};
+			*Vertex++ =
+				(p_vertex){Mesh_EncodePosition(V3r32(-1 + 0, -1 + 0, -1 + S))};
+			*Vertex++ =
+				(p_vertex){Mesh_EncodePosition(V3r32(-1 + 0, -1 + S, -1 + S))};
+			*Vertex++ =
+				(p_vertex){Mesh_EncodePosition(V3r32(-1 + S, -1 + 0, -1 + S))};
+			*Vertex++ =
+				(p_vertex){Mesh_EncodePosition(V3r32(-1 + S, -1 + S, -1 + S))};
 
-			*Vertex++ = (p_vertex){
-				Mesh_EncodePosition((v3r32){-1 + 0, -1 + 0, -1 + 0})
-			};
-			*Vertex++ = (p_vertex){
-				Mesh_EncodePosition((v3r32){-1 + S, -1 + 0, -1 + 0})
-			};
-			*Vertex++ = (p_vertex){
-				Mesh_EncodePosition((v3r32){-1 + 0, -1 + 0, -1 + S})
-			};
-			*Vertex++ = (p_vertex){
-				Mesh_EncodePosition((v3r32){-1 + S, -1 + 0, -1 + S})
-			};
-			*Vertex++ = (p_vertex){
-				Mesh_EncodePosition((v3r32){-1 + 0, -1 + 0, -1 + 0})
-			};
-			*Vertex++ = (p_vertex){
-				Mesh_EncodePosition((v3r32){-1 + 0, -1 + 0, -1 + S})
-			};
-			*Vertex++ = (p_vertex){
-				Mesh_EncodePosition((v3r32){-1 + S, -1 + 0, -1 + 0})
-			};
-			*Vertex++ = (p_vertex){
-				Mesh_EncodePosition((v3r32){-1 + S, -1 + 0, -1 + S})
-			};
+			*Vertex++ =
+				(p_vertex){Mesh_EncodePosition(V3r32(-1 + 0, -1 + 0, -1 + 0))};
+			*Vertex++ =
+				(p_vertex){Mesh_EncodePosition(V3r32(-1 + S, -1 + 0, -1 + 0))};
+			*Vertex++ =
+				(p_vertex){Mesh_EncodePosition(V3r32(-1 + 0, -1 + 0, -1 + S))};
+			*Vertex++ =
+				(p_vertex){Mesh_EncodePosition(V3r32(-1 + S, -1 + 0, -1 + S))};
+			*Vertex++ =
+				(p_vertex){Mesh_EncodePosition(V3r32(-1 + 0, -1 + 0, -1 + 0))};
+			*Vertex++ =
+				(p_vertex){Mesh_EncodePosition(V3r32(-1 + 0, -1 + 0, -1 + S))};
+			*Vertex++ =
+				(p_vertex){Mesh_EncodePosition(V3r32(-1 + S, -1 + 0, -1 + 0))};
+			*Vertex++ =
+				(p_vertex){Mesh_EncodePosition(V3r32(-1 + S, -1 + 0, -1 + S))};
 
-			*Vertex++ = (p_vertex){
-				Mesh_EncodePosition((v3r32){-1 + 0, -1 + S, -1 + 0})
-			};
-			*Vertex++ = (p_vertex){
-				Mesh_EncodePosition((v3r32){-1 + S, -1 + S, -1 + 0})
-			};
-			*Vertex++ = (p_vertex){
-				Mesh_EncodePosition((v3r32){-1 + 0, -1 + S, -1 + S})
-			};
-			*Vertex++ = (p_vertex){
-				Mesh_EncodePosition((v3r32){-1 + S, -1 + S, -1 + S})
-			};
-			*Vertex++ = (p_vertex){
-				Mesh_EncodePosition((v3r32){-1 + 0, -1 + S, -1 + 0})
-			};
-			*Vertex++ = (p_vertex){
-				Mesh_EncodePosition((v3r32){-1 + 0, -1 + S, -1 + S})
-			};
-			*Vertex++ = (p_vertex){
-				Mesh_EncodePosition((v3r32){-1 + S, -1 + S, -1 + 0})
-			};
-			*Vertex++ = (p_vertex){
-				Mesh_EncodePosition((v3r32){-1 + S, -1 + S, -1 + S})
-			};
+			*Vertex++ =
+				(p_vertex){Mesh_EncodePosition(V3r32(-1 + 0, -1 + S, -1 + 0))};
+			*Vertex++ =
+				(p_vertex){Mesh_EncodePosition(V3r32(-1 + S, -1 + S, -1 + 0))};
+			*Vertex++ =
+				(p_vertex){Mesh_EncodePosition(V3r32(-1 + 0, -1 + S, -1 + S))};
+			*Vertex++ =
+				(p_vertex){Mesh_EncodePosition(V3r32(-1 + S, -1 + S, -1 + S))};
+			*Vertex++ =
+				(p_vertex){Mesh_EncodePosition(V3r32(-1 + 0, -1 + S, -1 + 0))};
+			*Vertex++ =
+				(p_vertex){Mesh_EncodePosition(V3r32(-1 + 0, -1 + S, -1 + S))};
+			*Vertex++ =
+				(p_vertex){Mesh_EncodePosition(V3r32(-1 + S, -1 + S, -1 + 0))};
+			*Vertex++ =
+				(p_vertex){Mesh_EncodePosition(V3r32(-1 + S, -1 + S, -1 + S))};
 
 			m4x4r32 Translation = M4x4r32_Translation(
 				ChunkPos.X * 16 - 7.5 + B.X,
@@ -743,19 +701,23 @@ Update(platform_state *Platform)
 			m4x4r32 Rotation = M4x4r32_I;
 
 			m4x4r32 *Matrix = Mesh_GetMatrix(
-				&Renderer->Shaders[ShaderID_P3].Mesh,
+				&_R.Shaders[ShaderID_P3].Mesh,
 				Game->AimBlockObjectIndex
 			);
 			*Matrix = M4x4r32_Mul(M4x4r32_Mul(Translation, Rotation), Scaling);
 
 			s32 *VertexCount =
-				(s32 *) Renderer->Shaders[ShaderID_P3].Mesh.VertexCounts->Data
+				(s32 *) _R.Shaders[ShaderID_P3].Mesh.VertexCounts->Data
 				+ Game->AimBlockObjectIndex;
 			*VertexCount = 24;
 
-			Mesh_Update(&Renderer->Shaders[ShaderID_P3].Mesh);
+			Mesh_Update(&_R.Shaders[ShaderID_P3].Mesh);
 		}
 	}
 
-	Renderer_Draw(Platform, Game, Renderer, Platform->FPS);
+	Renderer_Draw(Platform, Game, Platform->FPS);
 }
+
+exported void
+Deinit(platform_state *Platform)
+{ Renderer_Deinit(Platform); }

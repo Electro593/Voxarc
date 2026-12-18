@@ -7,8 +7,8 @@
 *                                                                             *
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
-#include <base/file.h>
-#include <base/world.h>
+#include "file.h"
+#include "world.h"
 #include <platform/platform.h>
 #include <platform/shared.h>
 #include <shared.h>
@@ -270,8 +270,8 @@ BeginAssetpack(assetpack_gen *Assetpack, heap *Heap)
 
 	Mem_Set(Assetpack->RegistryMap, U32_MAX, TAG_Count * sizeof(u32));
 
-	Assetpack->Padding	   = (v2u32){1, 1};
-	Assetpack->AtlasDims   = (v2u32){512, 512};
+	Assetpack->Padding	   = V2u32(1, 1);
+	Assetpack->AtlasDims   = V2u32(512, 512);
 	Assetpack->AtlasCount  = 0;
 	Assetpack->AtlasOffset = 0;
 
@@ -635,10 +635,10 @@ AddToAtlas(
 	if (Glyph) AssetNode->Glyph = *Glyph;
 	AssetNode->FileHandle	= FileHandle;
 	AssetNode->BitmapOffset = BitmapOffset;
-	AssetNode->Size			= (v2u32){
+	AssetNode->Size			= V2u32(
 		Asset->Header.Size.X + Assetpack->Padding.X,
-		Asset->Header.Size.Y + Assetpack->Padding.Y,
-	};
+		Asset->Header.Size.Y + Assetpack->Padding.Y
+	);
 	AssetNode->Asset = (vptr) ((u64) Asset - (u64) Assetpack->Assets->Data);
 	AssetNode->Prev	 = Assetpack->NullAssetNode;
 	AssetNode->Next	 = Assetpack->NullAssetNode->Next;
@@ -675,10 +675,10 @@ MakeAtlas(assetpack_gen *Assetpack, v4u08 BorderColor)
 				while (AssetNode->Next != NullAssetNode) {
 					AssetNode = AssetNode->Next;
 
-					v2s32 SizeDiff = {
+					v2s32 SizeDiff = V2s32(
 						Node->Size.X - AssetNode->Size.X,
-						Node->Size.Y - AssetNode->Size.Y,
-					};
+						Node->Size.Y - AssetNode->Size.Y
+					);
 
 					if (SizeDiff.X < 0 || SizeDiff.Y < 0) continue;
 
@@ -754,8 +754,6 @@ MakeAtlas(assetpack_gen *Assetpack, v4u08 BorderColor)
 					&Asset->Header.Pos,
 					&Asset->Header.Size,
 					Bitmap,
-					Node->Pos,
-					Node->AtlasIndex,
 					AtlasDims
 				);
 			} break;
@@ -773,7 +771,7 @@ MakeAtlas(assetpack_gen *Assetpack, v4u08 BorderColor)
 				);
 				for (u32 Y = 0; Y < Asset->Header.Size.Y; Y++) {
 					for (u32 X = 0; X < Asset->Header.Size.X; X++) {
-						v4u08 Color = {Src->Z, Src->Y, Src->X, 255};
+						v4u08 Color = V4u08(Src->Z, Src->Y, Src->X, 255);
 						Bitmap[INDEX_2D(X, Y, AtlasDims.X)] = Color;
 						Src++;
 					}
@@ -805,7 +803,7 @@ MakeAtlas(assetpack_gen *Assetpack, v4u08 BorderColor)
 					NewNode->Prev->Next = NewNode;
 					NewNode->Next->Prev = NewNode;
 					NewNode->Pos		= Node->Pos;
-					NewNode->Size = (v2u32){Pos.X - Node->Pos.X, Node->Size.Y};
+					NewNode->Size = V2u32(Pos.X - Node->Pos.X, Node->Size.Y);
 				}
 
 				if (Node->Pos.X < Pos2.X && Pos2.X < NodePos2.X) {
@@ -815,8 +813,8 @@ MakeAtlas(assetpack_gen *Assetpack, v4u08 BorderColor)
 					NewNode->Next		= Node->Next;
 					NewNode->Prev->Next = NewNode;
 					NewNode->Next->Prev = NewNode;
-					NewNode->Pos		= (v2u32){Pos2.X, Node->Pos.Y};
-					NewNode->Size = (v2u32){NodePos2.X - Pos2.X, Node->Size.Y};
+					NewNode->Pos		= V2u32(Pos2.X, Node->Pos.Y);
+					NewNode->Size = V2u32(NodePos2.X - Pos2.X, Node->Size.Y);
 				}
 			}
 
@@ -829,7 +827,7 @@ MakeAtlas(assetpack_gen *Assetpack, v4u08 BorderColor)
 					NewNode->Prev->Next = NewNode;
 					NewNode->Next->Prev = NewNode;
 					NewNode->Pos		= Node->Pos;
-					NewNode->Size = (v2u32){Node->Size.X, Pos.Y - Node->Pos.Y};
+					NewNode->Size = V2u32(Node->Size.X, Pos.Y - Node->Pos.Y);
 				}
 
 				if (Node->Pos.Y < Pos2.Y && Pos2.Y < NodePos2.Y) {
@@ -839,8 +837,8 @@ MakeAtlas(assetpack_gen *Assetpack, v4u08 BorderColor)
 					NewNode->Next		= Node->Next;
 					NewNode->Prev->Next = NewNode;
 					NewNode->Next->Prev = NewNode;
-					NewNode->Pos		= (v2u32){Node->Pos.X, Pos2.Y};
-					NewNode->Size = (v2u32){Node->Size.X, NodePos2.Y - Pos2.Y};
+					NewNode->Pos		= V2u32(Node->Pos.X, Pos2.Y);
+					NewNode->Size = V2u32(Node->Size.X, NodePos2.Y - Pos2.Y);
 				}
 			}
 
@@ -928,7 +926,7 @@ File_CreateAssetpack(c08 *FileName, heap *Heap, r32 FontSize)
 
 			Asset = AddAsset(&Assetpack, ASSET_GLYPH);
 			Asset->Header.Size =
-				(v2u32){Glyph.Size.X * FontSize, Glyph.Size.Y * FontSize};
+				V2u32(Glyph.Size.X * FontSize, Glyph.Size.Y * FontSize);
 			Asset->Glyph.AdvanceX = Glyph.Advance;
 			Asset->Glyph.Bearing  = Glyph.Bearing;
 			Asset->Glyph.SizeR	  = Glyph.Size;
@@ -954,9 +952,8 @@ File_CreateAssetpack(c08 *FileName, heap *Heap, r32 FontSize)
 			Platform_OpenFile(&Handle, BlockTexturePaths[I], FILE_READ);
 			Platform_ReadFile(Handle, &BitmapHeader, sizeof(bitmap_header), 0);
 
-			Asset = AddAsset(&Assetpack, ASSET_TEXTURE);
-			Asset->Header.Size =
-				(v2u32){BitmapHeader.Width, BitmapHeader.Height};
+			Asset			   = AddAsset(&Assetpack, ASSET_TEXTURE);
+			Asset->Header.Size = V2u32(BitmapHeader.Width, BitmapHeader.Height);
 
 			AddToAtlas(
 				&Assetpack,
@@ -976,9 +973,8 @@ File_CreateAssetpack(c08 *FileName, heap *Heap, r32 FontSize)
 			Platform_OpenFile(&Handle, GUITexturePaths[I], FILE_READ);
 			Platform_ReadFile(Handle, &BitmapHeader, sizeof(bitmap_header), 0);
 
-			Asset = AddAsset(&Assetpack, ASSET_TEXTURE);
-			Asset->Header.Size =
-				(v2u32){BitmapHeader.Width, BitmapHeader.Height};
+			Asset			   = AddAsset(&Assetpack, ASSET_TEXTURE);
+			Asset->Header.Size = V2u32(BitmapHeader.Width, BitmapHeader.Height);
 
 			AddToAtlas(
 				&Assetpack,
@@ -992,7 +988,7 @@ File_CreateAssetpack(c08 *FileName, heap *Heap, r32 FontSize)
 			AddTag(&Assetpack, Asset, TAG_UI_TEXTURE, &I);
 		}
 
-		v4u08 BorderColor = {0, 0, 0, 255};
+		v4u08 BorderColor = V4u08(0, 0, 0, 255);
 		MakeAtlas(&Assetpack, BorderColor);
 	}
 	EndAssetpack(&Assetpack, FileName);

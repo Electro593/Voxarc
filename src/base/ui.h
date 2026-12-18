@@ -9,10 +9,12 @@
 
 #pragma once
 
-#include <base/file.h>
-#include <renderer/renderer.h>
+#include "file.h"
+#include "mesh.h"
+
 #include <shared.h>
 #include <util/memory.h>
+#include <util/scalar.h>
 #include <util/string.h>
 #include <util/vector.h>
 
@@ -23,8 +25,8 @@ typedef struct ui_font {
 } ui_font;
 
 typedef struct ui_style {
-	b08		 Enabled;
-	b08		 Visible;
+	bool	 Enabled;
+	bool	 Visible;
 	v2u32	 Size;
 	v4u32	 Padding;
 	u32		 ZIndex;
@@ -36,14 +38,13 @@ typedef struct ui_style {
 	ui_font *Font;
 } ui_style;
 
-#define DEFAULT_STYLE                                                     \
-	(ui_style)                                                            \
-	{                                                                     \
-		TRUE, TRUE, {0, 0}, {(u32) - 1, (u32) - 1, (u32) - 1, (u32) - 1}, \
-			(u32) - 1, R32_NINF, R32_NINF,                                \
-			{(u08) - 1, (u08) - 1, (u08) - 1, 0},                         \
-			{(u08) - 1, (u08) - 1, (u08) - 1, 0},                         \
-			{(u32) - 1, (u32) - 1, (u32) - 1, (u32) - 1}, NULL            \
+#define DEFAULT_STYLE                                                          \
+	(ui_style)                                                                 \
+	{                                                                          \
+		true, true, {{0, 0}}, {{U32_MAX, U32_MAX, U32_MAX, U32_MAX}}, U32_MAX, \
+			R32_NINF, R32_NINF, {{U08_MAX, U08_MAX, U08_MAX, 0}},              \
+			{{U08_MAX, U08_MAX, U08_MAX, 0}},                                  \
+			{{U32_MAX, U32_MAX, U32_MAX, U32_MAX}}, nullptr                    \
 	}
 
 typedef struct ui_string {
@@ -78,5 +79,5 @@ typedef struct ui_component {
 exported ui_string MakeUIString(heap *Heap, string String, ui_style Style);
 exported mesh_object
 MakeUIStringObject(heap *Heap, ui_string UIStr, v2u32 Pos, v2u32 ViewSize);
-exported void	  FreeUIString(ui_string String);
+exported void FreeUIString(ui_string String);
 exported ui_style GetInheritedStyle(ui_component *Component);

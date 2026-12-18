@@ -2,17 +2,17 @@
 *                                                                             *
 *  Author: Aria Seiler                                                        *
 *                                                                             *
-*  This program is in the public domain. There is no implied warranty, so     *
-*  use it at your own risk.                                                   *
+*  This program is in the public domain. There is no implied warranty, so use *
+*  it at your own risk.                                                       *
 *                                                                             *
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
 #pragma once
 
-#include <platform/shared.h>
 #include <shared.h>
 #include <util/memory.h>
 #include <util/vector.h>
+
 typedef struct p_vertex {
 	v4s16 Position;
 	// u32 Position;
@@ -126,42 +126,26 @@ typedef struct mesh {
 	heap_handle *Materials;
 } mesh;
 
-exported v4s16	  Mesh_EncodePosition(v3r32 P);
-exported u32	  Mesh_EncodeNormal(v3r32 N);
-exported vptr	  Mesh_GetVertices(mesh *Mesh, u32 ObjectIndex);
-exported m4x4r32 *Mesh_GetMatrix(mesh *Mesh, u32 ObjectIndex);
-exported u32 Mesh_ReserveObject(mesh *Mesh, u32 VertexCount, u32 IndexCount);
-exported void
-Mesh_AddObjects(mesh *Mesh, u32 ObjectCount, mesh_object **Objects);
-exported void Mesh_Update(mesh *Mesh);
-exported void Mesh_FreeObject(mesh_object Object);
+v4s16 Mesh_EncodePosition(v3r32 P);
+u32 Mesh_EncodeNormal(v3r32 N);
 
-typedef struct game_state	  game_state;
-typedef struct renderer_state renderer_state;
+void Mesh_Bind(mesh *Mesh);
+void Mesh_Init(mesh *Mesh, heap *Heap, u32 *Program, mesh_flags Flags);
 
-exported void Renderer_Draw(
-	struct platform_state *Platform,
-	struct game_state	  *Game,
-	struct renderer_state *Renderer,
-	r32					   FPS
-);
-exported void Renderer_Init(struct platform_state *Platform);
-exported void Renderer_Resize(
-	v2u32	 NewSize,
-	m4x4r32 *OrthographicMatrix,
-	m4x4r32 *PerspectiveMatrix
-);
-exported void Renderer_SetUniform_V3r32(
-	struct renderer_state *Renderer,
-	u32					   ShaderID,
-	u32					   Uniform,
-	v3r32				   Value
-);
-exported void Renderer_SetUniform_M4x4r32(
-	struct renderer_state *Renderer,
-	u32					   ShaderID,
-	u32					   Uniform,
-	u32					   Count,
-	b08					   Transpose,
-	m4x4r32				   Value
-);
+vptr Mesh_GetVertices(mesh *Mesh, u32 ObjectIndex);
+m4x4r32 *Mesh_GetMatrix(mesh *Mesh, u32 ObjectIndex);
+
+u32 Mesh_ReserveObject(mesh *Mesh, u32 VertexCount, u32 IndexCount);
+void Mesh_AddObjects(mesh *Mesh, u32 ObjectCount, mesh_object **Objects);
+
+void Mesh_UpdateVertices(mesh *Mesh, mesh_object Object);
+void Mesh_UpdateIndices(mesh *Mesh, mesh_object Object);
+void Mesh_UpdateMatrix(mesh *Mesh, mesh_object Object);
+
+void Mesh_Update(mesh *Mesh);
+void
+Mesh_DrawPartial(mesh *Mesh, u32 DrawMode, u32 ObjectOffset, u32 ObjectCount);
+void Mesh_Draw(mesh *Mesh, u32 DrawMode);
+
+void Mesh_Free(mesh *Mesh);
+void Mesh_FreeObject(mesh_object Object);

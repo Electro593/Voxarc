@@ -7,8 +7,10 @@
 *                                                                             *
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
-#include <base/base.h>
-#include <renderer/renderer.h>
+#include "world.h"
+
+#include "mesh.h"
+
 #include <shared.h>
 #include <util/memory.h>
 #include <util/scalar.h>
@@ -21,8 +23,8 @@ c08 *BlockTexturePaths[BLOCK_Count] = {
 #undef ENUM
 };
 
-v3u32 ChunkDims	 = {16, 16, 16};
-v3u32 RegionDims = {16, 16, 16};
+v3u32 ChunkDims	 = {{16, 16, 16}};
+v3u32 RegionDims = {{16, 16, 16}};
 
 /*
 
@@ -56,15 +58,17 @@ GetChunk(region *Region, v3s32 Pos, u32 *ChunkIndexOut)
 	v3u32 Dims	   = RegionDims;
 	u32	  PrevNode = 0;
 
-	region_node *Nodes	= Region->Nodes->Data;
-	chunk		*Chunks = Region->Chunks->Data;
+	region_node *Nodes = Region->Nodes->Data;
 
 	while (TRUE) {
 		Dims	= V3u32_DivS(Dims, 2);
-		v3u32 I = {0, 0, 0};
-		if (Pos.X >= Start.X + Dims.X) I.X++, Start.X += Dims.X;
-		if (Pos.Y >= Start.Y + Dims.Y) I.Y++, Start.Y += Dims.Y;
-		if (Pos.Z >= Start.Z + Dims.Z) I.Z++, Start.Z += Dims.Z;
+		v3u32 I = V3u32(0, 0, 0);
+		if (Pos.X >= 0 && (u32) Pos.X >= Start.X + Dims.X)
+			I.X++, Start.X += Dims.X;
+		if (Pos.Y >= 0 && (u32) Pos.Y >= Start.Y + Dims.Y)
+			I.Y++, Start.Y += Dims.Y;
+		if (Pos.Z >= 0 && (u32) Pos.Z >= Start.Z + Dims.Z)
+			I.Z++, Start.Z += Dims.Z;
 
 		u32 J = INDEX_3D(I.X, I.Y, I.Z, 2, 2);
 
@@ -91,10 +95,13 @@ AddChunkToRegion(region *Region, v3s32 ChunkPos)
 	chunk		*Chunks	  = Region->Chunks->Data;
 	while (TRUE) {
 		Dims	= V3u32_DivS(Dims, 2);
-		v3u32 I = {0, 0, 0};
-		if (ChunkPos.X >= Start.X + Dims.X) I.X++, Start.X += Dims.X;
-		if (ChunkPos.Y >= Start.Y + Dims.Y) I.Y++, Start.Y += Dims.Y;
-		if (ChunkPos.Z >= Start.Z + Dims.Z) I.Z++, Start.Z += Dims.Z;
+		v3u32 I = V3u32(0, 0, 0);
+		if (ChunkPos.X >= 0 && (u32) ChunkPos.X >= Start.X + Dims.X)
+			I.X++, Start.X += Dims.X;
+		if (ChunkPos.Y >= 0 && (u32) ChunkPos.Y >= Start.Y + Dims.Y)
+			I.Y++, Start.Y += Dims.Y;
+		if (ChunkPos.Z >= 0 && (u32) ChunkPos.Z >= Start.Z + Dims.Z)
+			I.Z++, Start.Z += Dims.Z;
 
 		u32 J = INDEX_3D(I.X, I.Y, I.Z, 2, 2);
 
@@ -222,7 +229,7 @@ MakeChunk(
 			for (u32 X = 0; X < C.X; X++) {
 				for (u32 F = 0; F < 6; F++) {
 					// Setup
-					v3u32 P = {X, Y, Z};
+					v3u32 P = V3u32(X, Y, Z);
 
 					u32 S  = F / 2;
 					u32 S1 = (S == 0) ? 2 : 0;
@@ -436,8 +443,7 @@ MakeNonVoxelChunk(
 	random *Random,
 	region *Region,
 	mesh   *Mesh,
-	v3s32	ChunkPos,
-	u32	   *TextureBytes
+	v3s32	ChunkPos
 )
 {
 	chunk *Chunk = AddChunkToRegion(Region, ChunkPos);
@@ -462,13 +468,13 @@ MakeNonVoxelChunk(
 
 	for (u32 Z = 0; Z < VertexCountZ; Z++) {
 		for (u32 X = 0; X < VertexCountX; X++) {
-			v3r32 Pos = {
+			v3r32 Pos = V3r32(
 				2.0f * X / SquareCountX
 					- 1
 					+ R32_RandRange(Random, -0.01, 0.01),
 				R32_RandRange(Random, -0.8, -0.79),
 				2.0f * Z / SquareCountZ - 1 + R32_RandRange(Random, -0.01, 0.01)
-			};
+			);
 
 			VerticesR[INDEX_2D(X, Z, VertexCountX)] = Pos;
 
