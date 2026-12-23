@@ -13,6 +13,7 @@
 #include "renderer.h"
 #include "world.h"
 
+#include <os.h>
 #include <platform/platform.h>
 #include <platform/shared.h>
 #include <shared.h>
@@ -53,7 +54,7 @@ Init(platform_state *Platform)
 	u64 RendererHeapSize = 32 * 1024 * 1024;
 	u64 WorldHeapSize	 = 32 * 1024 * 1024;
 	Game->MemorySize	 = RendererHeapSize + WorldHeapSize;
-	vptr MemBase = Game->MemoryBase = Platform_AllocateMemory(Game->MemorySize);
+	vptr MemBase = Game->MemoryBase = OsAlloc(Game->MemorySize);
 
 	heap *RendererHeap = Heap_Init(MemBase, RendererHeapSize);
 	MemBase			   = (u08 *) MemBase + RendererHeapSize;
