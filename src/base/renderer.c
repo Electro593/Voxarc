@@ -529,7 +529,7 @@ Renderer_Init(platform_state *Platform)
 		Platform->WindowSize.Y
 	);
 
-#if defined(_DEBUG)
+#ifdef _DEBUG
 	OpenGL_Enable(GL_DEBUG_OUTPUT);
 	OpenGL_DebugMessageCallback(OpenGL_DebugCallback, NULL);
 #endif
