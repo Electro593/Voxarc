@@ -25,9 +25,9 @@ main()
 	vec4 Position;
 	Position.xyw = vec3(PositionIn, 1);
 
-	uint Right	= TextureData & 1;
-	uint Up		= (TextureData >> 1) & 1;
-	uint DWords = (TextureData >> 2) & 0x3FFFFF;
+	uint Right	= TextureData & 1u;
+	uint Up		= (TextureData >> 1) & 1u;
+	uint DWords = (TextureData >> 2) & 0x3FFFFFu;
 	Position.z	= float(int(TextureData) >> 24) * 2 / 255;
 
 	gl_Position = Position * Matrices[gl_DrawID];
@@ -43,8 +43,8 @@ main()
 	TextureCoords.y = float(Data.Pos.y + Data.Size.y * Up) / float(AtlasSize.y);
 
 #if LITTLE_ENDIAN
-	AtlasIndex = Data.AtlasIndex & 0xFFFF;
+	AtlasIndex = Data.AtlasIndex & 0xFFFFu;
 #else
-	AtlasIndex = (Data.AtlasIndex >> 16) & 0xFFFF;
+	AtlasIndex = (Data.AtlasIndex >> 16) & 0xFFFFu;
 #endif
 }

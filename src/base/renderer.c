@@ -14,6 +14,7 @@
 #include "module.h"
 #include "ui.h"
 
+#include <os.h>
 #include <platform/opengl.h>
 #include <platform/platform.h>
 #include <platform/shared.h>
@@ -42,16 +43,83 @@ c08 *ShaderPaths[] = {
 #ifdef _DEBUG
 void
 OpenGL_DebugCallback(
-	unused opengl_debug_source Source,
-	unused opengl_debug_type   Type,
-	unused opengl_error		   ID,
-	opengl_debug_severity	   Severity,
-	unused s32				   Length,
-	const char				  *Message,
-	unused void				  *UserParam
+	opengl_debug_source	  Source,
+	opengl_debug_type	  Type,
+	u32					  Id,
+	opengl_debug_severity Severity,
+	s32					  Length,
+	const char			 *Message,
+	unused void			 *UserParam
 )
 {
-	if (Severity != OPENGL_DEBUG_SEVERITY_NOTIFICATION) ERROR(Message);
+	Stack_Push();
+	string Sev = STR("UNKNOWN");
+	switch (Severity) {
+		case OPENGL_DEBUG_SEVERITY_NOTIFICATION: Sev = STR("DEBUG"); break;
+		case OPENGL_DEBUG_SEVERITY_LOW		   : Sev = STR("INFO"); break;
+		case OPENGL_DEBUG_SEVERITY_MEDIUM	   : Sev = STR("WARN"); break;
+		case OPENGL_DEBUG_SEVERITY_HIGH		   : Sev = STR("ERROR"); break;
+	}
+
+	string Src = STR("<unknown source>");
+	switch (Source) {
+		case OPENGL_DEBUG_SOURCE_API: Src = STR("api"); break;
+		case OPENGL_DEBUG_SOURCE_WINDOW_SYSTEM:
+			Src = STR("window system");
+			break;
+		case OPENGL_DEBUG_SOURCE_SHADER_COMPILER:
+			Src = STR("shader compiler");
+			break;
+		case OPENGL_DEBUG_SOURCE_THIRD_PARTY: Src = STR("third party"); break;
+		case OPENGL_DEBUG_SOURCE_APPLICATION: Src = STR("application"); break;
+		case OPENGL_DEBUG_SOURCE_OTHER		: Src = STR("other"); break;
+	}
+
+	string Typ = STR("<unknown type>");
+	switch (Type) {
+		case OPENGL_DEBUG_TYPE_ERROR: Typ = STR("error"); break;
+		case OPENGL_DEBUG_TYPE_DEPRECATED_BEHAVIOR:
+			Typ = STR("deprecated behavior");
+			break;
+		case OPENGL_DEBUG_TYPE_UNDEFINED_BEHAVIOR:
+			Typ = STR("undefined behavior");
+			break;
+		case OPENGL_DEBUG_TYPE_PORTABILITY: Typ = STR("portability"); break;
+		case OPENGL_DEBUG_TYPE_PERFORMANCE: Typ = STR("performance"); break;
+		case OPENGL_DEBUG_TYPE_OTHER	  : Typ = STR("other"); break;
+		case OPENGL_DEBUG_TYPE_MARKER	  : Typ = STR("marker"); break;
+		case OPENGL_DEBUG_TYPE_PUSH_GROUP : Typ = STR("push group"); break;
+		case OPENGL_DEBUG_TYPE_POP_GROUP  : Typ = STR("pop group"); break;
+	}
+
+	string Err = FStringL("#%d", Id);
+	if (Type == OPENGL_DEBUG_TYPE_ERROR) {
+		switch (Id) {
+			case OPENGL_ERROR_INVALID_ENUM : Err = STR("invalid enum"); break;
+			case OPENGL_ERROR_INVALID_VALUE: Err = STR("invalid value"); break;
+			case OPENGL_ERROR_INVALID_OPERATION:
+				Err = STR("invalid operation");
+				break;
+			case OPENGL_ERROR_STACK_OVERFLOW:
+				Err = STR("stack overflow");
+				break;
+			case OPENGL_ERROR_STACK_UNDERFLOW:
+				Err = STR("stack underflow");
+				break;
+			case OPENGL_ERROR_OUT_OF_MEMORY: Err = STR("out of memory"); break;
+		}
+	}
+
+	FPrintL(
+		"[%s]\t[%d]\t[OpenGL]\t%s %s: %s: %s\n",
+		Sev,
+		GetOsThreadId(),
+		Src,
+		Typ,
+		Err,
+		CLEString((c08 *) Message, Length, STRING_ENCODING_ASCII)
+	);
+	Stack_Pop();
 }
 #endif
 

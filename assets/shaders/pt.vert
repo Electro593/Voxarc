@@ -28,11 +28,11 @@ main()
 	mat4 MVPMatrix = Matrices[gl_DrawID] * VPMatrix;
 	gl_Position	   = PositionIn * MVPMatrix;
 
-	uint Right	 = TextureData & 1;
-	uint Up		 = (TextureData >> 1) & 1;
-	uint DWords	 = (TextureData >> 2) & 0x3FFFFF;
-	uint RepeatX = (TextureData >> 24) & 0xF;
-	uint RepeatY = (TextureData >> 28) & 0xF;
+	uint Right	 = TextureData & 1u;
+	uint Up		 = (TextureData >> 1) & 1u;
+	uint DWords	 = (TextureData >> 2) & 0x3FFFFFu;
+	uint RepeatX = (TextureData >> 24) & 0xFu;
+	uint RepeatY = (TextureData >> 28) & 0xFu;
 
 	texture_data Data;
 	Data.Pos.x		= Assets[DWords + 0];
@@ -49,8 +49,8 @@ main()
 	TextureSize = vec2(Data.Size) / vec2(AtlasSize);
 
 #if LITTLE_ENDIAN
-	AtlasIndex = Data.AtlasIndex & 0xFFFF;
+	AtlasIndex = Data.AtlasIndex & 0xFFFFu;
 #else
-	AtlasIndex = (Data.AtlasIndex >> 16) & 0xFFFF;
+	AtlasIndex = (Data.AtlasIndex >> 16) & 0xFFFFu;
 #endif
 }
