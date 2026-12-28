@@ -11,6 +11,7 @@
 
 #include <platform/opengl.h>
 #include <shared.h>
+#include <util/basic.h>
 #include <util/memory.h>
 #include <util/scalar.h>
 #include <util/vector.h>

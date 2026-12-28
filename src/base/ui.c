@@ -13,6 +13,7 @@
 #include "mesh.h"
 
 #include <shared.h>
+#include <util/basic.h>
 #include <util/memory.h>
 #include <util/scalar.h>
 #include <util/string.h>

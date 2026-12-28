@@ -8,10 +8,13 @@
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
 #include "file.h"
+
 #include "world.h"
+
 #include <platform/platform.h>
 #include <platform/shared.h>
 #include <shared.h>
+#include <util/basic.h>
 #include <util/file.h>
 #include <util/font.h>
 #include <util/memory.h>

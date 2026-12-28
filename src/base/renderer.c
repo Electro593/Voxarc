@@ -19,6 +19,7 @@
 #include <platform/platform.h>
 #include <platform/shared.h>
 #include <shared.h>
+#include <util/basic.h>
 #include <util/file.h>
 #include <util/memory.h>
 #include <util/scalar.h>
@@ -171,7 +172,7 @@ Renderer_LoadProgram(c08 *VertFileName, c08 *FragFileName)
 			NULL,
 			ProgramErrorMessage
 		);
-		ERROR(ProgramErrorMessage);
+		Error(0, "%s", ProgramErrorMessage);
 	}
 
 	if (VertFileName) {
@@ -530,7 +531,7 @@ Renderer_Draw(platform_state *Platform, game_state *Game, r32 FPS)
 								  Game->AimBlock.Y,
 								  Game->AimBlock.Z
 							  )
-							: CStringL("None"),
+							: STR("None"),
 		Game->Dir.X,
 		Game->Dir.Y,
 		Game->TimeOfDay,

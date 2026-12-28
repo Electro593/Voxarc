@@ -17,6 +17,7 @@
 #include <platform/platform.h>
 #include <platform/shared.h>
 #include <shared.h>
+#include <util/basic.h>
 #include <util/intrin.h>
 #include <util/memory.h>
 #include <util/scalar.h>
