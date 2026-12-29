@@ -605,6 +605,7 @@ AddTag(
 			&Index
 		);
 		Assert(!Match, "Asset has already been added to the tag!");
+		if (!Match) return;
 		Heap_Resize(
 			Tag->AssetsGen,
 			Tag->AssetsGen->Size + sizeof(assetpack_asset *)

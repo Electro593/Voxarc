@@ -5,6 +5,7 @@ build/
 .vscode
 compile_commands.json
 CMakeLists.txt
+CMakePresets.json
 
 DEBUGOutput.txt
 heap_dump.txt
