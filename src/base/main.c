@@ -43,11 +43,11 @@ renderer_state _R;
 
 #define TICKS_PER_DAY 480
 
-exported void
+api() void
 Load(unused platform_state *Platform, platform_module *Module)
 { Module->Data = &_G; }
 
-exported void
+api() void
 Init(platform_state *Platform)
 {
 	game_state *Game = &_G;
@@ -207,7 +207,7 @@ Init(platform_state *Platform)
 	Stack_Pop();
 }
 
-exported void
+api() void
 Update(platform_state *Platform)
 {
 	game_state *Game = &_G;
@@ -720,6 +720,6 @@ Update(platform_state *Platform)
 	Renderer_Draw(Platform, Game, Platform->FPS);
 }
 
-exported void
+api() void
 Deinit(platform_state *Platform)
 { Renderer_Deinit(Platform); }

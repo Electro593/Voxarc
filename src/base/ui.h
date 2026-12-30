@@ -76,8 +76,8 @@ typedef struct ui_component {
 #define DEFAULT_COMPONENT                                                   \
 	(ui_component) { NULL, DEFAULT_STYLE, EString(), {0}, {0}, TRUE, TRUE }
 
-exported ui_string MakeUIString(heap *Heap, string String, ui_style Style);
-exported mesh_object
+ui_string MakeUIString(heap *Heap, string String, ui_style Style);
+mesh_object
 MakeUIStringObject(heap *Heap, ui_string UIStr, v2u32 Pos, v2u32 ViewSize);
-exported void FreeUIString(ui_string String);
-exported ui_style GetInheritedStyle(ui_component *Component);
+void FreeUIString(ui_string String);
+ui_style GetInheritedStyle(ui_component *Component);
