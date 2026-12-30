@@ -172,7 +172,8 @@ Renderer_LoadProgram(c08 *VertFileName, c08 *FragFileName)
 			NULL,
 			ProgramErrorMessage
 		);
-		Error(0, "%s", ProgramErrorMessage);
+		// TODO: Proper LogFatal
+		Require(false, "%s", ProgramErrorMessage);
 	}
 
 	if (VertFileName) {
