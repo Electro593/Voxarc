@@ -11,7 +11,7 @@
 
 #include "world.h"
 
-#include <platform/platform.h>
+#include <platform.h>
 #include <platform/shared.h>
 #include <shared.h>
 #include <util/basic.h>
